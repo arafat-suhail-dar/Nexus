@@ -24,34 +24,50 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Ensure debug keystore exists for CI build
+      - name: Configure debug keystore for CI build
+        env:
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
         run: |
-          if [ ! -f debug.keystore ]; then
+          if [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
+            printf '%s' "$DEBUG_KEYSTORE_BASE64" | base64 --decode > debug.keystore
+            echo "Restored debug.keystore from DEBUG_KEYSTORE_BASE64 secret."
+          elif [ ! -f debug.keystore ]; then
             keytool -genkeypair -v -keystore debug.keystore \
               -storepass android -alias androiddebugkey -keypass android \
               -keyalg RSA -keysize 2048 -validity 10000 \
               -dname "CN=Android Debug,O=Android,C=US"
+            echo "::warning::DEBUG_KEYSTORE_BASE64 not set; generated a temporary debug keystore. Google Sign-In requires the signing keystore SHA-1 to be registered in Firebase."
           fi
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Configure google-services.json from secret (optional)
+      - name: Configure .env for Secrets Gradle Plugin
+        env:
+          WEATHER_API_KEY: ${{ secrets.WEATHER_API_KEY }}
+        run: |
+          if [ -n "$WEATHER_API_KEY" ]; then
+            printf 'WEATHER_API_KEY=%s\n' "$WEATHER_API_KEY" > .env
+            echo "Configured WEATHER_API_KEY in .env for BuildConfig."
+          else
+            echo "::warning::WEATHER_API_KEY secret is not set; WeatherAPI.com live forecasts will be disabled in this APK."
+          fi
+
+      - name: Configure google-services.json from secret
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
           if [ -n "$GOOGLE_SERVICES_JSON" ]; then
             printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+            echo "Configured app/google-services.json from GOOGLE_SERVICES_JSON secret."
           else
-            echo "GOOGLE_SERVICES_JSON secret not set; building without Firebase config."
+            echo "::warning::GOOGLE_SERVICES_JSON secret is not set; Google Sign-In and Firebase AI Assistant will be disabled in this APK."
           fi
 
       - name: Run unit tests
         run: ./gradlew :app:testDebugUnitTest --no-daemon
 
       - name: Build Debug APK
-        env:
-          WEATHER_API_KEY: ${{ secrets.WEATHER_API_KEY }}
         run: ./gradlew :app:assembleDebug --no-daemon
 
       - name: Upload Debug APK artifact

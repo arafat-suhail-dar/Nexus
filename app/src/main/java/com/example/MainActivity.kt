@@ -25,7 +25,9 @@ import com.example.ui.navigation.NexusAppShell
 import com.example.ui.screens.auth.AuthScreen
 import com.example.ui.theme.NexusTheme
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.auth
 import kotlinx.coroutines.launch
 
@@ -40,14 +42,20 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         val container = (application as NexusApplication).container
+        val isFirebaseReady = FirebaseApp.getApps(this).isNotEmpty()
 
         setContent {
             val loadedSettings by container.preferences.settingsFlow
                 .collectAsStateWithLifecycle<UserSettings?>(initialValue = null)
-            var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
+            var currentUser by remember {
+                mutableStateOf<FirebaseUser?>(if (isFirebaseReady) Firebase.auth.currentUser else null)
+            }
             val scope = rememberCoroutineScope()
 
-            DisposableEffect(Unit) {
+            DisposableEffect(isFirebaseReady) {
+                if (!isFirebaseReady) {
+                    return@DisposableEffect onDispose { }
+                }
                 val listener = FirebaseAuth.AuthStateListener { auth ->
                     currentUser = auth.currentUser
                 }

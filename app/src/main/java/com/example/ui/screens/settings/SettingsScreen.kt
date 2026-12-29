@@ -64,6 +64,7 @@ import androidx.credentials.CredentialManager
 import coil.compose.AsyncImage
 import com.example.auth.signOut
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.auth
 import com.example.BuildConfig
 import com.example.data.local.ThemeMode
@@ -134,7 +135,11 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
 
             // Google Account
             item {
-                val user = Firebase.auth.currentUser
+                val user = if (FirebaseApp.getApps(context).isNotEmpty()) {
+                    Firebase.auth.currentUser
+                } else {
+                    null
+                }
                 val scope = rememberCoroutineScope()
                 val credentialManager = remember(context) { CredentialManager.create(context) }
 

@@ -197,7 +197,7 @@ fun WeatherScreen(
                     OutlinedTextField(
                         value = searchInput,
                         onValueChange = viewModel::updateSearchInput,
-                        placeholder = { Text("Search city (e.g., Tokyo, Paris)") },
+                        placeholder = { Text("Search city...", maxLines = 1) },
                         leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),

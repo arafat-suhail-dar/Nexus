@@ -281,6 +281,26 @@ fun AiAssistantScreen(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.End
                                 ) {
+                                    val debugToken = req.appCheckDebugToken
+                                    if (debugToken != null) {
+                                        TextButton(
+                                            onClick = {
+                                                scope.launch {
+                                                    clipboard.setClipEntry(
+                                                        ClipEntry(
+                                                            ClipData.newPlainText(
+                                                                "NEXUS App Check Debug Token",
+                                                                debugToken
+                                                            )
+                                                        )
+                                                    )
+                                                }
+                                            },
+                                            modifier = Modifier.testTag("ai_copy_appcheck_token_button")
+                                        ) {
+                                            Text("Copy token", color = MaterialTheme.colorScheme.primary)
+                                        }
+                                    }
                                     TextButton(onClick = viewModel::dismissError) {
                                         Text("Dismiss", color = MaterialTheme.colorScheme.onErrorContainer)
                                     }

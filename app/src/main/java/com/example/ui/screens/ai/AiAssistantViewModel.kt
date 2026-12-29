@@ -8,8 +8,10 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.AppContainer
 import com.example.core.NetworkUtils
+import com.example.core.getLocalAppCheckDebugToken
 import com.example.data.local.ChatMessageEntity
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.Content
@@ -55,7 +57,11 @@ sealed interface AiRequestState {
     data object Idle : AiRequestState
     data object Loading : AiRequestState
     data class Streaming(val text: String) : AiRequestState
-    data class Error(val message: String, val lastPrompt: String) : AiRequestState
+    data class Error(
+        val message: String,
+        val lastPrompt: String,
+        val appCheckDebugToken: String? = null
+    ) : AiRequestState
 }
 
 class AiAssistantViewModel(
@@ -157,6 +163,14 @@ class AiAssistantViewModel(
             _draft.value = ""
         }
 
+        if (FirebaseApp.getApps(getApplication()).isEmpty()) {
+            _requestState.value = AiRequestState.Error(
+                message = "Firebase is not configured in this build (google-services.json missing). Add GOOGLE_SERVICES_JSON to your build secrets.",
+                lastPrompt = text
+            )
+            return
+        }
+
         if (!NetworkUtils.isNetworkAvailable(getApplication())) {
             _requestState.value = AiRequestState.Error(
                 message = "You appear to be offline. Connect to the internet to chat with NEXUS AI.",
@@ -219,9 +233,22 @@ class AiAssistantViewModel(
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Firebase AI chat failed", e)
+                val rawMessage = e.localizedMessage ?: e.message.orEmpty()
+                val isAppCheckError = rawMessage.contains("app check", ignoreCase = true)
+                val debugToken = if (isAppCheckError) {
+                    getLocalAppCheckDebugToken(getApplication())
+                } else {
+                    null
+                }
+                val friendlyMessage = if (isAppCheckError && debugToken != null) {
+                    "Firebase App Check rejected this debug build's token. Tap \"Copy token\" below and add it under Firebase Console → App Check → Apps → com.nexus.app → Manage debug tokens."
+                } else {
+                    rawMessage.ifBlank { "AI request failed. Please try again." }
+                }
                 _requestState.value = AiRequestState.Error(
-                    message = e.localizedMessage ?: "AI request failed. Please try again.",
-                    lastPrompt = text
+                    message = friendlyMessage,
+                    lastPrompt = text,
+                    appCheckDebugToken = debugToken
                 )
             } finally {
                 activeJob = null

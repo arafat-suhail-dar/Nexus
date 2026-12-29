@@ -91,7 +91,7 @@ class WeatherRepository(
             return cachedFallbackOrError(
                 cached = cached,
                 cacheReason = "WEATHER_API_KEY is not configured. Showing last saved forecast.",
-                errorMessage = "WEATHER_API_KEY is not configured. Add your WeatherAPI.com key in AI Studio Secrets.",
+                errorMessage = "WEATHER_API_KEY is not configured in this build. Set WEATHER_API_KEY in AI Studio Secrets or GitHub Actions Secrets and rebuild.",
                 isOffline = false
             )
         }

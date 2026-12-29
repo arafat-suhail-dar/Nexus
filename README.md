@@ -1,125 +1,251 @@
-# NEXUS
+# ⚡ Nexus
 
-**NEXUS** (`com.nexus.app`) is a minimalist, offline-first all-in-one Android utility platform built with **Kotlin**, **Jetpack Compose**, and **Material 3**. It brings everyday tools — calculator, notes, unit converter, tasks, clock, live weather, and an AI assistant — into one clean, fast, and distraction-free interface.
+<h3 align="center">Your Everyday Essentials, Together.</h3>
 
----
+<p align="center">
+  A minimalist, offline-first, all-in-one Android utility application.
+</p>
 
-## Features
+<p align="center">
+  <img src="https://img.shields.io/badge/Platform-Android-green?style=for-the-badge&logo=android" />
+  <img src="https://img.shields.io/badge/Language-Kotlin-purple?style=for-the-badge&logo=kotlin" />
+  <img src="https://img.shields.io/badge/UI-Jetpack%20Compose-blue?style=for-the-badge&logo=jetpackcompose" />
+  <img src="https://img.shields.io/badge/Design-Material%203-blueviolet?style=for-the-badge&logo=materialdesign" />
+</p>
 
-- **Google Sign-In & Guest Mode**
-  - Sign in with Google via Jetpack **Credential Manager** and **Firebase Authentication** (with silent returning-session sign-in and automatic profile name syncing).
-  - Or tap **Continue as Guest** to enter a custom display name and use NEXUS offline-first without creating an account.
-  - Switch between Guest Mode and Google Sign-In anytime from **Settings**.
-- **Home Dashboard**
-  - Personalized time-aware greeting, unified search across tools, notes, and tasks, quick stats, cached weather glance card, pinned favourites, recently used tools, and a settings shortcut.
-- **Calculator**
-  - Full arithmetic expression parser (`+`, `−`, `×`, `÷`, `%`, decimals, sign toggle, operator precedence) with live preview, haptic feedback, error detection, and Room-persisted calculation history.
-- **Notes**
-  - Create, edit, delete, search, and pin/unpin notes with debounced auto-save stored locally in Room.
-- **Unit Converter**
-  - Instant conversion across **Length**, **Weight**, **Temperature**, **Speed**, **Data Storage**, and **Time**.
-  - Dedicated swap button, decimal/comma normalization, negative-value toggle (`+/−`) for temperature, high-precision formatting, and a tappable equivalents table.
-- **Weather**
-  - Live forecasts powered by **WeatherAPI.com** via Retrofit.
-  - Optional GPS current-location lookup (`ACCESS_COARSE_LOCATION` / `ACCESS_FINE_LOCATION`), city search, saved cities, temperature/feels-like/humidity/wind metrics, °C/°F toggle, and offline Room cache fallback.
-- **Tasks**
-  - Create, edit, complete, and delete tasks with priorities, date/time deadlines, and local **WorkManager** reminder notifications (with API 33+ runtime permission handling and past-deadline warnings).
-- **Clock**
-  - Monotonic stopwatch with laps, countdown timer with circular progress ring and completion alert, live World Clock (with accurate half-hour UTC offsets like `UTC+5:30`), and local **AlarmManager** alarms.
-- **AI Assistant**
-  - Fast multi-turn streaming chat powered by **Firebase AI Logic** (`gemini-3.5-flash-lite` with `MINIMAL` thinking as primary, automatic `gemini-4-hydrogen` failover) secured by **Firebase App Check**.
-  - Includes a Stop button to cancel generation mid-stream, starter prompts, copy-to-clipboard, and clean retry/offline error handling.
-- **Activity & Settings**
-  - Filterable activity timeline across tools, Light/Dark/System theme selector, editable display name, temperature unit toggle, notification settings, account card, privacy overview, and clear local data action.
+<p align="center">
+  <img src="https://img.shields.io/badge/Architecture-MVVM-orange?style=flat-square" />
+  <img src="https://img.shields.io/badge/Mode-Offline--First-success?style=flat-square" />
+  <img src="https://img.shields.io/badge/AI-Firebase%20AI%20Logic-yellow?style=flat-square&logo=firebase" />
+</p>
 
 ---
 
-## Architecture & Tech Stack
+## ⚡ About
 
-- **Language & UI**: Kotlin, Jetpack Compose, Material 3, edge-to-edge layout, adaptive `NavigationBar` / `NavigationRail`, bundled `Plus Jakarta Sans` & `JetBrains Mono` fonts
-- **Architecture**: MVVM (`ViewModel`, `StateFlow`, `collectAsStateWithLifecycle`) with manual `AppContainer` dependency injection
-- **Auth**: Firebase Authentication + Jetpack Credential Manager (Google Sign-In) + local Guest Mode
-- **Offline Storage**: Room Database + Jetpack DataStore Preferences
-- **Networking**: Retrofit + OkHttp + Moshi codegen (KSP)
-- **Background Work & Alarms**: WorkManager + AlarmManager
-- **Location**: Google Play Services Fused Location Provider
-- **AI**: Firebase AI Logic + Firebase App Check
+Nexus is an all-in-one Android utility application designed to simplify everyday digital tasks.
+
+Instead of switching between multiple applications, Nexus brings essential utilities, productivity tools, weather forecasts, and AI assistance together in one minimalist interface.
+
+Built with an offline-first approach, Nexus keeps essential tools accessible even without an internet connection.
 
 ---
 
-## Configuration
+## ✨ Features
 
-### 1. Weather API (`WEATHER_API_KEY`)
-NEXUS fetches live weather from **WeatherAPI.com** (`https://api.weatherapi.com/`).
-
-1. Get an API key from [WeatherAPI.com](https://www.weatherapi.com/).
-2. Add `WEATHER_API_KEY` to:
-   - **AI Studio**: Open the **Secrets** panel and set `WEATHER_API_KEY`.
-   - **Local builds**: Copy `.env.example` to a gitignored `.env` file and set:
-     ```properties
-     WEATHER_API_KEY=your_weatherapi_com_key
-     ```
-   - **GitHub Actions**: Add `WEATHER_API_KEY` under **Repository → Settings → Secrets and variables → Actions**.
-3. Rebuild the project. Never commit `.env` or share APKs containing private API keys publicly.
-
-### 2. Firebase & AI Assistant (No Gemini API Key Required)
-- The AI Assistant uses **Firebase AI Logic** with App Check attestation and does **not** use a client-side `GEMINI_API_KEY`.
-- Google Sign-In uses your project's `app/google-services.json` configuration via the `google-services` Gradle plugin (`default_web_client_id`). Ensure the **Google** sign-in provider is enabled in Firebase Authentication for your project.
+<table>
+  <tr>
+    <td width="50%">
+      <h3>🧮 Calculator</h3>
+      <p>Perform everyday mathematical calculations.</p>
+    </td>
+    <td width="50%">
+      <h3>📝 Notes</h3>
+      <p>Create and manage notes locally.</p>
+    </td>
+  </tr>
+  <tr>
+    <td>
+      <h3>🔄 Unit Converter</h3>
+      <p>Convert between different measurement units.</p>
+    </td>
+    <td>
+      <h3>✅ Tasks</h3>
+      <p>Organize daily activities and manage tasks.</p>
+    </td>
+  </tr>
+  <tr>
+    <td>
+      <h3>🕒 Clock</h3>
+      <p>Access essential time-related utilities.</p>
+    </td>
+    <td>
+      <h3>🌦️ Weather</h3>
+      <p>Get current weather conditions and forecasts using WeatherAPI.com.</p>
+    </td>
+  </tr>
+  <tr>
+    <td>
+      <h3>🤖 AI Assistant</h3>
+      <p>AI-powered assistance using Firebase AI Logic.</p>
+    </td>
+    <td>
+      <h3>🔐 Authentication</h3>
+      <p>Google Sign-In and Guest Mode.</p>
+    </td>
+  </tr>
+</table>
 
 ---
 
-## Project Structure
+## 🌦️ Weather Integration
 
-```text
-app/src/main/java/com/example/
-├── auth/                  # Credential Manager & Firebase Google Sign-In helpers
-├── core/                  # App Check, LocationHelper, NetworkUtils, tool registry, formatters
-├── data/
-│   ├── local/             # Room database, DAOs, entities, DataStore UserPreferences
-│   ├── remote/            # WeatherAPI.com Retrofit service & offline-capable repository
-│   └── repository/        # Repositories for Notes, Tasks, Calculator, Clock, Chat, Usage
-├── domain/                # Pure Kotlin CalculatorEngine & UnitConverterEngine
-├── notifications/         # WorkManager task reminders, AlarmManager & NotificationHelper
-└── ui/
-    ├── components/        # Reusable Material 3 design system components
-    ├── navigation/        # Adaptive bottom bar / rail & NavHost
-    ├── screens/           # Auth, Home, Tools, Activity, Settings & all 7 utility tools
-    └── theme/             # Light/Dark color schemes, typography, shapes
-```
+Nexus uses <b>WeatherAPI.com</b> to retrieve weather information and forecasts.
+
+- Current temperature
+- Weather conditions
+- Humidity
+- Wind speed and direction
+- Precipitation
+- Hourly forecasts
+- Daily forecasts
+
+<p>
+  <a href="https://www.weatherapi.com/">
+    <img src="https://img.shields.io/badge/Powered%20By-WeatherAPI-blue?style=for-the-badge" />
+  </a>
+</p>
 
 ---
 
-## Building & Testing
+## 🤖 AI Assistant
 
-### Command Line
+Nexus integrates Firebase AI Logic to provide AI-powered assistance directly within the application.
+
+- AI-powered responses
+- Integrated assistant experience
+- Firebase-backed AI functionality
+
+---
+
+## 🔐 Authentication
+
+### Google Sign-In
+Authenticate using an existing Google account.
+
+### Guest Mode
+Use supported application features without signing in.
+
+---
+
+## 📡 Offline-First Architecture
+
+<table>
+  <tr>
+    <th>Feature</th>
+    <th>Availability</th>
+  </tr>
+  <tr><td>Calculator</td><td>Offline</td></tr>
+  <tr><td>Notes</td><td>Offline</td></tr>
+  <tr><td>Unit Converter</td><td>Offline</td></tr>
+  <tr><td>Tasks</td><td>Offline</td></tr>
+  <tr><td>Clock</td><td>Offline</td></tr>
+  <tr><td>Weather</td><td>Online</td></tr>
+  <tr><td>AI Assistant</td><td>Online</td></tr>
+  <tr><td>Google Sign-In</td><td>Online</td></tr>
+</table>
+
+---
+
+## 🛠️ Technology Stack
+
+<p align="center">
+  <img src="https://skillicons.dev/icons?i=kotlin,androidstudio,firebase,gradle,github" />
+</p>
+
+| Technology | Purpose |
+|:---|:---|
+| Kotlin | Programming language |
+| Jetpack Compose | UI development |
+| Material 3 | Design system |
+| Room | Local database |
+| DataStore | Local preferences |
+| Retrofit | API communication |
+| WorkManager | Background operations |
+| Firebase AI Logic | AI assistant |
+| Firebase Authentication | Authentication |
+| WeatherAPI.com | Weather data |
+| MVVM | Architecture |
+
+---
+
+## 🎨 Design Philosophy
+
+- Minimalist interface
+- Clean navigation
+- Modern Material 3 components
+- Light-themed design
+- Responsive layouts
+- Reduced visual clutter
+- Offline accessibility
+
+---
+
+## 🏗️ Architecture
+
+Nexus follows the **Model-View-ViewModel (MVVM)** architecture.
+
+Designed for:
+- Separation of concerns
+- Maintainable code
+- Organized project structure
+- Scalable development
+
+---
+
+## ⚙️ Getting Started
+
+### Prerequisites
+
+- Android Studio
+- Android SDK
+- Compatible JDK
+- Firebase project
+- WeatherAPI.com API key
+
+### Installation
+
 ```bash
-# Run unit tests
-./gradlew :app:testDebugUnitTest
-
-# Build debug APK
-./gradlew assembleDebug
-```
-The debug APK is written to:
-```text
-app/build/outputs/apk/debug/app-debug.apk
+git clone YOUR_REPOSITORY_URL
 ```
 
-### Android Studio
-1. Open the project root in Android Studio.
-2. Let Gradle Sync complete.
-3. Run **Build → Build Bundle(s) / APK(s) → Build APK(s)**.
+1. Open the project in Android Studio.
+2. Configure Firebase services.
+3. Configure WeatherAPI.com.
+4. Sync the Gradle project.
+5. Build and run the application.
+
+### Configuration
+
+Required services:
+
+- Firebase Authentication
+- Firebase AI Logic
+- Google Sign-In
+- WeatherAPI.com
+
+**Security:** Never commit private API keys or sensitive credentials to a public repository.
 
 ---
 
-## GitHub Actions CI
+## 🔮 Future Possibilities
 
-A workflow at `.github/workflows/android-apk.yml` automatically runs unit tests, builds the debug APK (injecting `WEATHER_API_KEY` and optional `GOOGLE_SERVICES_JSON` from GitHub Actions secrets when present), and uploads `nexus-debug-apk` as a downloadable artifact on every push and pull request to `main` / `master`. If `GOOGLE_SERVICES_JSON` is not set, CI still compiles cleanly and the app runs in Guest Mode with all offline tools and WeatherAPI.com.
+- Additional productivity utilities
+- Advanced AI capabilities
+- Cloud synchronization
+- Customizable themes
+- More personalization options
+- Additional integrations
 
 ---
 
-## Security & Privacy Notes
+## 📱 Platform
 
-- Notes, tasks, calculations, alarms, chat history, and preferences stay local on the device in Room and DataStore.
-- Location permission is optional and used only when requesting local weather forecasts.
-- HTTP request URL logging is disabled in OkHttp so query-string API keys are not printed to logs.
-- Do not distribute APKs containing valid third-party API keys publicly; for production deployments, route API requests through a secure backend proxy.
+<p align="center">
+  <img src="https://img.shields.io/badge/Platform-Android-3DDC84?style=for-the-badge&logo=android&logoColor=white" />
+</p>
+
+---
+
+## 📄 License
+
+License to be decided.
+
+---
+
+<p align="center">
+  <b>Built with Kotlin. Powered by simplicity.</b>
+</p>
+
+<h3 align="center">⚡ Nexus</h3>
+<p align="center"><i>Your Everyday Essentials, Together.</i></p>

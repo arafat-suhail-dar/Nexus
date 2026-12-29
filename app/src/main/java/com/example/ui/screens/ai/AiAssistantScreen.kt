@@ -1,5 +1,6 @@
 package com.example.ui.screens.ai
 
+import android.content.ClipData
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -42,14 +43,16 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ui.components.NexusCard
 import com.example.ui.components.NexusEmptyState
@@ -71,7 +74,8 @@ fun AiAssistantScreen(
     val requestState by viewModel.requestState.collectAsStateWithLifecycle()
     val draft by viewModel.draft.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
-    val clipboard = LocalClipboardManager.current
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
 
     val isBusy = requestState is AiRequestState.Loading || requestState is AiRequestState.Streaming
 
@@ -190,7 +194,13 @@ fun AiAssistantScreen(
                                     horizontalArrangement = Arrangement.End
                                 ) {
                                     IconButton(
-                                        onClick = { clipboard.setText(AnnotatedString(msg.content)) },
+                                        onClick = {
+                                            scope.launch {
+                                                clipboard.setClipEntry(
+                                                    ClipEntry(ClipData.newPlainText("NEXUS AI", msg.content))
+                                                )
+                                            }
+                                        },
                                         modifier = Modifier.testTag("ai_copy_${msg.id}")
                                     ) {
                                         Icon(

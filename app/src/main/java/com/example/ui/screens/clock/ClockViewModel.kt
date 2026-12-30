@@ -33,9 +33,11 @@ data class StopwatchState(
     val laps: List<Long> = emptyList()
 )
 
-data class TimerState(
-    val totalMillis: Long = 5 * 60_000L,
-    val remainingMillis: Long = 5 * 60_000L,
+data class NamedTimerState(
+    val id: Long,
+    val label: String,
+    val totalMillis: Long,
+    val remainingMillis: Long,
     val isRunning: Boolean = false,
     val isFinished: Boolean = false
 )
@@ -70,9 +72,20 @@ class ClockViewModel(
     private var stopwatchBaseElapsed = 0L
     private var stopwatchStartTime = 0L
 
-    // Timer
-    private val _timer = MutableStateFlow(TimerState())
-    val timer: StateFlow<TimerState> = _timer.asStateFlow()
+    // Multiple Simultaneous Timers
+    private var nextTimerId = 2L
+    private val targetEndById = mutableMapOf<Long, Long>()
+    private val _timers = MutableStateFlow(
+        listOf(
+            NamedTimerState(
+                id = 1L,
+                label = "Quick Timer",
+                totalMillis = 5 * 60_000L,
+                remainingMillis = 5 * 60_000L
+            )
+        )
+    )
+    val timers: StateFlow<List<NamedTimerState>> = _timers.asStateFlow()
     private var timerJob: Job? = null
 
     // World Clock tick
@@ -136,48 +149,101 @@ class ClockViewModel(
         _stopwatch.value = StopwatchState()
     }
 
-    // ---- Timer ----
-    fun setTimerDuration(millis: Long) {
-        timerJob?.cancel()
-        val safe = millis.coerceAtLeast(1000L)
-        _timer.value = TimerState(totalMillis = safe, remainingMillis = safe, isRunning = false, isFinished = false)
+    // ---- Multiple Timers ----
+    fun addTimer(label: String, durationMillis: Long, autoStart: Boolean = false) {
+        val safeMs = durationMillis.coerceAtLeast(1000L)
+        val id = nextTimerId++
+        val newTimer = NamedTimerState(
+            id = id,
+            label = label.trim().ifEmpty { "Timer $id" },
+            totalMillis = safeMs,
+            remainingMillis = safeMs,
+            isRunning = autoStart,
+            isFinished = false
+        )
+        if (autoStart) {
+            targetEndById[id] = SystemClock.elapsedRealtime() + safeMs
+        }
+        _timers.update { listOf(newTimer) + it }
+        if (autoStart) ensureTimerLoopRunning()
     }
 
-    fun toggleTimer() {
-        val current = _timer.value
-        if (current.isRunning) {
-            timerJob?.cancel()
-            _timer.update { it.copy(isRunning = false) }
-            return
-        }
-        if (current.remainingMillis <= 0L) {
-            _timer.update { it.copy(remainingMillis = it.totalMillis, isFinished = false) }
-        }
-        val targetEnd = SystemClock.elapsedRealtime() + _timer.value.remainingMillis
-        _timer.update { it.copy(isRunning = true, isFinished = false) }
-        timerJob = viewModelScope.launch {
-            while (true) {
-                val left = (targetEnd - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
-                _timer.update { it.copy(remainingMillis = left) }
-                if (left == 0L) {
-                    _timer.update { it.copy(isRunning = false, isFinished = true) }
-                    NotificationHelper.showNotification(
-                        context = getApplication(),
-                        channelId = NotificationHelper.CHANNEL_ALARMS,
-                        notificationId = 8080,
-                        title = "Timer Finished",
-                        body = "Your countdown timer in NEXUS has ended."
-                    )
-                    break
+    fun toggleTimer(id: Long) {
+        val target = _timers.value.firstOrNull { it.id == id } ?: return
+        if (target.isRunning) {
+            targetEndById.remove(id)
+            _timers.update { list ->
+                list.map { if (it.id == id) it.copy(isRunning = false) else it }
+            }
+        } else {
+            val baseRemaining = if (target.remainingMillis <= 0L) target.totalMillis else target.remainingMillis
+            targetEndById[id] = SystemClock.elapsedRealtime() + baseRemaining
+            _timers.update { list ->
+                list.map {
+                    if (it.id == id) it.copy(remainingMillis = baseRemaining, isRunning = true, isFinished = false)
+                    else it
                 }
-                delay(50L)
+            }
+            ensureTimerLoopRunning()
+        }
+    }
+
+    fun resetTimer(id: Long) {
+        targetEndById.remove(id)
+        _timers.update { list ->
+            list.map {
+                if (it.id == id) it.copy(remainingMillis = it.totalMillis, isRunning = false, isFinished = false)
+                else it
             }
         }
     }
 
-    fun resetTimer() {
-        timerJob?.cancel()
-        _timer.update { it.copy(remainingMillis = it.totalMillis, isRunning = false, isFinished = false) }
+    fun deleteTimer(id: Long) {
+        targetEndById.remove(id)
+        _timers.update { list -> list.filterNot { it.id == id } }
+    }
+
+    private fun ensureTimerLoopRunning() {
+        if (timerJob?.isActive == true) return
+        timerJob = viewModelScope.launch {
+            while (true) {
+                val now = SystemClock.elapsedRealtime()
+                val finishedTimers = mutableListOf<NamedTimerState>()
+                var anyRunning = false
+
+                _timers.update { list ->
+                    list.map { timer ->
+                        if (!timer.isRunning) timer
+                        else {
+                            val end = targetEndById[timer.id] ?: (now + timer.remainingMillis)
+                            val left = (end - now).coerceAtLeast(0L)
+                            if (left == 0L) {
+                                targetEndById.remove(timer.id)
+                                val done = timer.copy(remainingMillis = 0L, isRunning = false, isFinished = true)
+                                finishedTimers.add(done)
+                                done
+                            } else {
+                                anyRunning = true
+                                timer.copy(remainingMillis = left)
+                            }
+                        }
+                    }
+                }
+
+                finishedTimers.forEach { done ->
+                    NotificationHelper.showNotification(
+                        context = getApplication(),
+                        channelId = NotificationHelper.CHANNEL_ALARMS,
+                        notificationId = 8100 + (done.id % 500).toInt(),
+                        title = "${done.label} Finished",
+                        body = "Your countdown timer in NEXUS has ended."
+                    )
+                }
+
+                if (!anyRunning) break
+                delay(50L)
+            }
+        }
     }
 
     // ---- World Clock ----

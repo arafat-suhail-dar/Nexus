@@ -40,6 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -51,6 +52,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.TimeFormatters
 import com.example.ui.components.NexusEmptyState
+import com.example.ui.components.NexusFilterPill
 import com.example.ui.components.NexusSubTopBar
 import com.example.ui.theme.JetBrainsMono
 
@@ -72,10 +74,16 @@ fun CalculatorScreen(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         NexusSubTopBar(
-            title = "Calculator",
+            title = if (state.scientificMode) "Scientific Calc" else "Calculator",
             subtitle = if (history.isEmpty()) "No saved history" else "${history.size} saved",
             onBack = onBack,
             actions = {
+                TextButton(
+                    onClick = viewModel::toggleScientificMode,
+                    modifier = Modifier.testTag("calc_sci_toggle")
+                ) {
+                    Text(if (state.scientificMode) "Basic" else "Sci", fontWeight = FontWeight.Bold)
+                }
                 IconButton(
                     onClick = { showHistory = true },
                     modifier = Modifier.testTag("calc_history_button")
@@ -93,7 +101,7 @@ fun CalculatorScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 560.dp)
-                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .padding(horizontal = 16.dp, vertical = 10.dp)
         ) {
             // Display surface
             Surface(
@@ -108,10 +116,24 @@ fun CalculatorScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(22.dp),
+                        .padding(20.dp),
                     verticalArrangement = Arrangement.Bottom,
                     horizontalAlignment = Alignment.End
                 ) {
+                    if (state.scientificMode) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.Start
+                        ) {
+                            NexusFilterPill(
+                                label = if (state.useDegrees) "DEG" else "RAD",
+                                selected = true,
+                                onClick = viewModel::toggleAngleUnit,
+                                testTag = "calc_angle_unit"
+                            )
+                        }
+                        Spacer(Modifier.weight(1f))
+                    }
                     val exprScroll = rememberScrollState()
                     Row(
                         modifier = Modifier
@@ -124,9 +146,9 @@ fun CalculatorScreen(
                             style = MaterialTheme.typography.displayLarge.copy(
                                 fontFamily = JetBrainsMono,
                                 fontSize = when {
-                                    state.expression.length > 16 -> 26.sp
-                                    state.expression.length > 11 -> 34.sp
-                                    else -> 44.sp
+                                    state.expression.length > 16 -> 24.sp
+                                    state.expression.length > 11 -> 32.sp
+                                    else -> 42.sp
                                 },
                                 fontWeight = FontWeight.Medium
                             ),
@@ -136,7 +158,7 @@ fun CalculatorScreen(
                             modifier = Modifier.testTag("calc_display")
                         )
                     }
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(8.dp))
                     if (state.error != null) {
                         Text(
                             text = state.error.orEmpty(),
@@ -159,9 +181,39 @@ fun CalculatorScreen(
                 }
             }
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(12.dp))
 
-            // Keypad
+            // Optional Scientific rows
+            if (state.scientificMode) {
+                val sciRows = listOf(
+                    listOf("sin", "cos", "tan", "log", "ln"),
+                    listOf("(", ")", "√", "x²", "^"),
+                    listOf("π", "e", "n!")
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    sciRows.forEach { rowKeys ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            rowKeys.forEach { key ->
+                                CalcKeyButton(
+                                    label = key,
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        viewModel.onKeyPress(key)
+                                    },
+                                    isCompact = true,
+                                    modifier = Modifier.weight(1f).height(48.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+            }
+
+            // Standard keypad
             val rows = listOf(
                 listOf("AC", "±", "%", "÷"),
                 listOf("7", "8", "9", "×"),
@@ -170,11 +222,11 @@ fun CalculatorScreen(
                 listOf("0", ".", "⌫", "=")
             )
 
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 rows.forEach { rowKeys ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         rowKeys.forEach { key ->
                             CalcKeyButton(
@@ -183,14 +235,17 @@ fun CalculatorScreen(
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     viewModel.onKeyPress(key)
                                 },
-                                modifier = Modifier.weight(1f).height(64.dp)
+                                isCompact = state.scientificMode,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(if (state.scientificMode) 52.dp else 62.dp)
                             )
                         }
                     }
                 }
             }
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(6.dp))
         }
     }
 
@@ -287,34 +342,34 @@ fun CalculatorScreen(
 private fun CalcKeyButton(
     label: String,
     onClick: () -> Unit,
+    isCompact: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val isEquals = label == "="
     val isOperator = label in setOf("÷", "×", "−", "+")
     val isFunction = label in setOf("AC", "±", "%")
+    val isSci = label in setOf("sin", "cos", "tan", "log", "ln", "(", ")", "√", "x²", "^", "π", "e", "n!")
 
     val bgColor = when {
         isEquals -> MaterialTheme.colorScheme.primary
         isOperator -> MaterialTheme.colorScheme.primaryContainer
+        isSci -> MaterialTheme.colorScheme.secondaryContainer
         isFunction -> MaterialTheme.colorScheme.surfaceVariant
         else -> MaterialTheme.colorScheme.surface
     }
     val fgColor = when {
         isEquals -> MaterialTheme.colorScheme.onPrimary
         isOperator -> MaterialTheme.colorScheme.onPrimaryContainer
+        isSci -> MaterialTheme.colorScheme.primary
         label == "AC" -> MaterialTheme.colorScheme.error
         else -> MaterialTheme.colorScheme.onSurface
     }
-    val borderColor = if (isEquals || isOperator) {
-        androidx.compose.ui.graphics.Color.Transparent
-    } else {
-        MaterialTheme.colorScheme.outlineVariant
-    }
+    val borderColor = if (isEquals || isOperator) Color.Transparent else MaterialTheme.colorScheme.outlineVariant
 
     Surface(
         onClick = onClick,
         modifier = modifier.testTag("calc_key_$label"),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(if (isCompact) 14.dp else 18.dp),
         color = bgColor,
         border = BorderStroke(1.dp, borderColor),
         shadowElevation = if (isEquals) 2.dp else 0.5.dp
@@ -325,16 +380,17 @@ private fun CalcKeyButton(
                     imageVector = Icons.AutoMirrored.Outlined.Backspace,
                     contentDescription = "Backspace",
                     tint = fgColor,
-                    modifier = Modifier.size(22.dp)
+                    modifier = Modifier.size(20.dp)
                 )
             } else {
                 Text(
                     text = label,
-                    style = MaterialTheme.typography.headlineMedium.copy(
-                        fontFamily = if (isOperator || isEquals) JetBrainsMono else MaterialTheme.typography.headlineMedium.fontFamily,
-                        fontWeight = if (isOperator || isEquals || isFunction) FontWeight.SemiBold else FontWeight.Medium
+                    style = (if (isSci || isCompact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineMedium).copy(
+                        fontFamily = if (isOperator || isEquals || isSci) JetBrainsMono else MaterialTheme.typography.headlineMedium.fontFamily,
+                        fontWeight = if (isOperator || isEquals || isFunction || isSci) FontWeight.SemiBold else FontWeight.Medium
                     ),
-                    color = fgColor
+                    color = fgColor,
+                    maxLines = 1
                 )
             }
         }

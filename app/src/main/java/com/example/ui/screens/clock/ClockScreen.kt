@@ -303,7 +303,7 @@ private fun StopwatchTab(viewModel: ClockViewModel) {
 
 @Composable
 private fun TimerTab(viewModel: ClockViewModel) {
-    val state by viewModel.timer.collectAsStateWithLifecycle()
+    val timers by viewModel.timers.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var showCustom by remember { mutableStateOf(false) }
 
@@ -311,162 +311,228 @@ private fun TimerTab(viewModel: ClockViewModel) {
         contract = ActivityResultContracts.RequestPermission()
     ) { }
 
-    val progress = if (state.totalMillis > 0L) {
-        (state.remainingMillis.toFloat() / state.totalMillis.toFloat()).coerceIn(0f, 1f)
-    } else 0f
+    val ensureNotifPermission = {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !NotificationHelper.hasNotificationPermission(context)) {
+            notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    val presets = listOf(
+        "1m" to 60_000L,
+        "5m" to 5 * 60_000L,
+        "10m" to 10 * 60_000L,
+        "15m" to 15 * 60_000L,
+        "30m" to 30 * 60_000L
+    )
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 20.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .padding(horizontal = 20.dp)
     ) {
-        Spacer(Modifier.height(18.dp))
-
-        val trackColor = MaterialTheme.colorScheme.surfaceVariant
-        val ringColor = if (state.isFinished) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
-
-        Box(
-            modifier = Modifier.size(220.dp),
-            contentAlignment = Alignment.Center
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val strokeWidth = 10.dp.toPx()
-                drawArc(
-                    color = trackColor,
-                    startAngle = 0f,
-                    sweepAngle = 360f,
-                    useCenter = false,
-                    style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
-                )
-                drawArc(
-                    color = ringColor,
-                    startAngle = -90f,
-                    sweepAngle = progress * 360f,
-                    useCenter = false,
-                    style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
-                )
-            }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = formatTimer(state.remainingMillis),
-                    style = MaterialTheme.typography.displayMedium.copy(
-                        fontFamily = JetBrainsMono,
-                        fontSize = 36.sp,
-                        fontWeight = FontWeight.Medium
-                    ),
-                    color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.testTag("timer_display")
-                )
-                if (state.isFinished) {
-                    Text(
-                        text = "Time's up",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
+            Text(
+                text = "${timers.count { it.isRunning }} running · ${timers.size} total",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Button(
+                onClick = { showCustom = true },
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.testTag("timer_add_custom")
+            ) {
+                Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("New Timer")
             }
         }
 
-        Spacer(Modifier.height(20.dp))
-
-        // Preset durations
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val presets = listOf(
-                "1m" to 60_000L,
-                "5m" to 5 * 60_000L,
-                "10m" to 10 * 60_000L,
-                "15m" to 15 * 60_000L,
-                "30m" to 30 * 60_000L
-            )
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)
+        ) {
             items(presets) { (label, ms) ->
                 NexusFilterPill(
-                    label = label,
-                    selected = state.totalMillis == ms,
-                    onClick = { viewModel.setTimerDuration(ms) },
+                    label = "+ $label",
+                    selected = false,
+                    onClick = {
+                        ensureNotifPermission()
+                        viewModel.addTimer("$label Timer", ms, autoStart = true)
+                    },
                     testTag = "timer_preset_$label"
                 )
             }
-            item {
-                NexusFilterPill(
-                    label = "Custom",
-                    selected = false,
-                    onClick = { showCustom = true },
-                    testTag = "timer_preset_custom"
-                )
-            }
         }
 
-        Spacer(Modifier.height(22.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            OutlinedButton(
-                onClick = viewModel::resetTimer,
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.weight(1f).height(52.dp).testTag("timer_reset")
+        if (timers.isEmpty()) {
+            NexusEmptyState(
+                icon = Icons.Outlined.Alarm,
+                title = "No timers active",
+                message = "Tap a quick preset or + New Timer to run multiple countdowns simultaneously."
+            )
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(bottom = 28.dp)
             ) {
-                Icon(Icons.Rounded.Replay, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("Reset")
-            }
-            Button(
-                onClick = {
-                    if (!state.isRunning && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !NotificationHelper.hasNotificationPermission(context)) {
-                        notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                items(timers, key = { it.id }) { timer ->
+                    val progress = if (timer.totalMillis > 0L) {
+                        (timer.remainingMillis.toFloat() / timer.totalMillis.toFloat()).coerceIn(0f, 1f)
+                    } else 0f
+                    val ringColor = when {
+                        timer.isFinished -> MaterialTheme.colorScheme.error
+                        timer.isRunning -> MaterialTheme.colorScheme.primary
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
                     }
-                    viewModel.toggleTimer()
-                },
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.weight(1f).height(52.dp).testTag("timer_toggle")
-            ) {
-                Icon(
-                    imageVector = if (state.isRunning) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(if (state.isRunning) "Pause" else "Start")
+
+                    NexusCard(
+                        elevation = 1.dp,
+                        modifier = Modifier.fillMaxWidth().testTag("timer_card_${timer.id}")
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = timer.label,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = when {
+                                            timer.isFinished -> "Time's up!"
+                                            timer.isRunning -> "Running"
+                                            else -> "Paused · ${formatTimer(timer.totalMillis)}"
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = ringColor
+                                    )
+                                }
+                                Text(
+                                    text = formatTimer(timer.remainingMillis),
+                                    style = MaterialTheme.typography.headlineMedium.copy(
+                                        fontFamily = JetBrainsMono,
+                                        fontWeight = FontWeight.Medium
+                                    ),
+                                    color = if (timer.isFinished) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.testTag("timer_display_${timer.id}")
+                                )
+                            }
+
+                            androidx.compose.material3.LinearProgressIndicator(
+                                progress = { progress },
+                                color = ringColor,
+                                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                                modifier = Modifier.fillMaxWidth().height(6.dp)
+                            )
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Button(
+                                    onClick = {
+                                        if (!timer.isRunning) ensureNotifPermission()
+                                        viewModel.toggleTimer(timer.id)
+                                    },
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.weight(1f).testTag("timer_toggle_${timer.id}")
+                                ) {
+                                    Icon(
+                                        imageVector = if (timer.isRunning) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(if (timer.isRunning) "Pause" else if (timer.isFinished) "Restart" else "Start")
+                                }
+                                OutlinedButton(
+                                    onClick = { viewModel.resetTimer(timer.id) },
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.testTag("timer_reset_${timer.id}")
+                                ) {
+                                    Icon(Icons.Rounded.Replay, contentDescription = "Reset timer", modifier = Modifier.size(18.dp))
+                                }
+                                IconButton(
+                                    onClick = { viewModel.deleteTimer(timer.id) },
+                                    modifier = Modifier.testTag("timer_delete_${timer.id}")
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.DeleteOutline,
+                                        contentDescription = "Delete timer",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
 
     if (showCustom) {
-        var minutesText by remember { mutableStateOf("2") }
+        var labelText by remember { mutableStateOf("Timer ${timers.size + 1}") }
+        var minutesText by remember { mutableStateOf("5") }
         var secondsText by remember { mutableStateOf("0") }
         AlertDialog(
             onDismissRequest = { showCustom = false },
-            title = { Text("Custom Timer") },
+            title = { Text("New Named Timer") },
             text = {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
-                        value = minutesText,
-                        onValueChange = { minutesText = it.filter(Char::isDigit).take(3) },
-                        label = { Text("Min") },
+                        value = labelText,
+                        onValueChange = { labelText = it },
+                        label = { Text("Label") },
                         singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.fillMaxWidth().testTag("timer_dialog_label")
                     )
-                    OutlinedTextField(
-                        value = secondsText,
-                        onValueChange = { secondsText = it.filter(Char::isDigit).take(2) },
-                        label = { Text("Sec") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(1f)
-                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedTextField(
+                            value = minutesText,
+                            onValueChange = { minutesText = it.filter(Char::isDigit).take(3) },
+                            label = { Text("Min") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = secondsText,
+                            onValueChange = { secondsText = it.filter(Char::isDigit).take(2) },
+                            label = { Text("Sec") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
             },
             confirmButton = {
-                Button(onClick = {
-                    val m = minutesText.toLongOrNull() ?: 0L
-                    val s = secondsText.toLongOrNull() ?: 0L
-                    val total = (m * 60 + s) * 1000L
-                    if (total >= 1000L) viewModel.setTimerDuration(total)
-                    showCustom = false
-                }) { Text("Set") }
+                Button(
+                    onClick = {
+                        val m = minutesText.toLongOrNull() ?: 0L
+                        val s = secondsText.toLongOrNull() ?: 0L
+                        val total = (m * 60 + s) * 1000L
+                        if (total >= 1000L) {
+                            ensureNotifPermission()
+                            viewModel.addTimer(labelText, total, autoStart = true)
+                        }
+                        showCustom = false
+                    },
+                    modifier = Modifier.testTag("timer_dialog_save")
+                ) { Text("Add & Start") }
             },
             dismissButton = {
                 TextButton(onClick = { showCustom = false }) { Text("Cancel") }

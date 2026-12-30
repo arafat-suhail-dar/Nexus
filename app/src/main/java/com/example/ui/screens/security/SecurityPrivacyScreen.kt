@@ -281,13 +281,23 @@ fun SecurityPrivacyScreen(
                             NexusCard(Modifier.fillMaxWidth()) {
                                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Text("Clipboard Privacy", style = MaterialTheme.typography.titleMedium)
-                                    Text("Wipe any copied password or secret from the clipboard.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    OutlinedButton(onClick = {
-                                        scope.launch {
-                                            clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("", "")))
-                                            statusMsg = "Clipboard cleared."
-                                        }
-                                    }) { Text("Clear Clipboard Now") }
+                                    Text("Wipe any copied password or secret from the clipboard immediately or after 30 seconds.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        OutlinedButton(onClick = {
+                                            scope.launch {
+                                                clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("", "")))
+                                                statusMsg = "Clipboard cleared."
+                                            }
+                                        }, modifier = Modifier.weight(1f)) { Text("Clear Now") }
+                                        OutlinedButton(onClick = {
+                                            statusMsg = "Clipboard will auto-clear in 30 seconds."
+                                            scope.launch {
+                                                kotlinx.coroutines.delay(30_000L)
+                                                clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("", "")))
+                                                statusMsg = "Clipboard auto-cleared."
+                                            }
+                                        }, modifier = Modifier.weight(1f)) { Text("Auto-Clear 30s") }
+                                    }
                                 }
                             }
                         }
@@ -311,6 +321,9 @@ fun SecurityPrivacyScreen(
                         }
                         item {
                             PermissionStatusCard(context)
+                        }
+                        item {
+                            DatabaseIntegrityCard(context, container)
                         }
                         item {
                             NexusCard(Modifier.fillMaxWidth()) {
@@ -401,6 +414,50 @@ private fun PermissionStatusCard(context: Context) {
                 }
             }
             Text("Zero broad storage or contacts permissions requested.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun DatabaseIntegrityCard(context: Context, container: AppContainer) {
+    val scope = rememberCoroutineScope()
+    var integrityResult by remember { mutableStateOf("Tap Check Database to run SQLite PRAGMA integrity_check.") }
+    val prefs = remember(context) { context.getSharedPreferences(com.example.NexusApplication.PREFS_HEALTH, Context.MODE_PRIVATE) }
+    var lastCrashAt by remember { mutableStateOf(prefs.getLong(com.example.NexusApplication.KEY_LAST_CRASH_AT, 0L)) }
+    var lastCrashSummary by remember { mutableStateOf(prefs.getString(com.example.NexusApplication.KEY_LAST_CRASH_SUMMARY, "").orEmpty()) }
+
+    NexusCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Database Integrity & Recovery", style = MaterialTheme.typography.titleMedium)
+            Text(integrityResult, style = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMono), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            OutlinedButton(onClick = {
+                scope.launch {
+                    integrityResult = withContext(Dispatchers.IO) {
+                        runCatching {
+                            val db = container.database.openHelper.readableDatabase
+                            db.query("PRAGMA integrity_check").use { cursor ->
+                                if (cursor.moveToFirst()) "SQLite Integrity: ${cursor.getString(0)}"
+                                else "SQLite Integrity: no result"
+                            }
+                        }.getOrElse { "Check failed: ${it.localizedMessage}" }
+                    }
+                }
+            }) { Text("Check Database") }
+
+            if (lastCrashAt > 0L) {
+                Text(
+                    "Last recorded unexpected exit: ${com.example.core.TimeFormatters.formatRelativeTime(lastCrashAt)}\n$lastCrashSummary",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+                TextButton(onClick = {
+                    prefs.edit().clear().apply()
+                    lastCrashAt = 0L
+                    lastCrashSummary = ""
+                }) { Text("Clear Notice") }
+            } else {
+                Text("No crashes recorded in local health log.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+            }
         }
     }
 }

@@ -15,16 +15,20 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+val NOTE_CATEGORIES = listOf("General", "Work", "Personal", "Study", "Ideas")
+
 data class NotesListUiState(
     val notes: List<NoteEntity> = emptyList(),
     val searchQuery: String = "",
-    val pinnedOnly: Boolean = false
+    val pinnedOnly: Boolean = false,
+    val selectedCategory: String = "All"
 )
 
 data class NoteEditorState(
     val id: Long = 0L,
     val title: String = "",
     val content: String = "",
+    val category: String = "General",
     val isPinned: Boolean = false,
     val isSaving: Boolean = false,
     val lastSavedAt: Long? = null
@@ -34,6 +38,7 @@ class NotesViewModel(private val container: AppContainer) : ViewModel() {
 
     private val searchQuery = MutableStateFlow("")
     private val pinnedOnly = MutableStateFlow(false)
+    private val selectedCategory = MutableStateFlow("All")
 
     private val _editorState = MutableStateFlow<NoteEditorState?>(null)
     val editorState: StateFlow<NoteEditorState?> = _editorState.asStateFlow()
@@ -43,20 +48,24 @@ class NotesViewModel(private val container: AppContainer) : ViewModel() {
     val listState: StateFlow<NotesListUiState> = combine(
         container.notesRepository.notes,
         searchQuery,
-        pinnedOnly
-    ) { notes, query, pinned ->
+        pinnedOnly,
+        selectedCategory
+    ) { notes, query, pinned, category ->
         val q = query.trim().lowercase()
         val filtered = notes.filter { note ->
             val pinOk = !pinned || note.isPinned
+            val catOk = category == "All" || note.category.equals(category, ignoreCase = true)
             val qOk = q.isEmpty() ||
                 note.title.lowercase().contains(q) ||
-                note.content.lowercase().contains(q)
-            pinOk && qOk
+                note.content.lowercase().contains(q) ||
+                note.category.lowercase().contains(q)
+            pinOk && catOk && qOk
         }
         NotesListUiState(
             notes = filtered,
             searchQuery = query,
-            pinnedOnly = pinned
+            pinnedOnly = pinned,
+            selectedCategory = category
         )
     }.stateIn(
         scope = viewModelScope,
@@ -72,9 +81,15 @@ class NotesViewModel(private val container: AppContainer) : ViewModel() {
         pinnedOnly.value = !pinnedOnly.value
     }
 
+    fun selectCategory(category: String) {
+        pinnedOnly.value = false
+        selectedCategory.value = category
+    }
+
     fun openNewNote() {
         autoSaveJob?.cancel()
-        _editorState.value = NoteEditorState()
+        val defaultCat = if (selectedCategory.value != "All") selectedCategory.value else "General"
+        _editorState.value = NoteEditorState(category = defaultCat)
     }
 
     fun openNote(note: NoteEntity) {
@@ -83,6 +98,7 @@ class NotesViewModel(private val container: AppContainer) : ViewModel() {
             id = note.id,
             title = note.title,
             content = note.content,
+            category = note.category.ifBlank { "General" },
             isPinned = note.isPinned,
             lastSavedAt = note.updatedAt
         )
@@ -98,6 +114,12 @@ class NotesViewModel(private val container: AppContainer) : ViewModel() {
         val current = _editorState.value ?: return
         _editorState.value = current.copy(content = content)
         scheduleAutoSave()
+    }
+
+    fun updateEditorCategory(category: String) {
+        val current = _editorState.value ?: return
+        _editorState.value = current.copy(category = category)
+        scheduleAutoSave(immediate = true)
     }
 
     fun toggleEditorPin() {
@@ -125,6 +147,7 @@ class NotesViewModel(private val container: AppContainer) : ViewModel() {
                 id = current.id,
                 title = current.title.trim(),
                 content = current.content,
+                category = current.category.ifBlank { "General" },
                 isPinned = current.isPinned
             )
         )
@@ -146,6 +169,7 @@ class NotesViewModel(private val container: AppContainer) : ViewModel() {
                         id = current.id,
                         title = current.title.trim(),
                         content = current.content,
+                        category = current.category.ifBlank { "General" },
                         isPinned = current.isPinned
                     )
                 )

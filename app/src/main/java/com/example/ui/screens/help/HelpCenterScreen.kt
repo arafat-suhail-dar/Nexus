@@ -147,6 +147,15 @@ fun HelpCenterScreen(
                 }
             }
 
+            item {
+                Spacer(Modifier.height(4.dp))
+                HelpTipCard(
+                    icon = Icons.Outlined.Info,
+                    title = "Version & Updates",
+                    body = "NEXUS v${com.example.BuildConfig.VERSION_NAME} (build ${com.example.BuildConfig.VERSION_CODE}). Updates are delivered through your app distribution channel (no unverified background APK downloads)."
+                )
+            }
+
             item { Spacer(Modifier.height(16.dp)) }
         }
     }

@@ -19,7 +19,9 @@ data class CalculatorUiState(
     val expression: String = "",
     val preview: String = "",
     val error: String? = null,
-    val justEvaluated: Boolean = false
+    val justEvaluated: Boolean = false,
+    val scientificMode: Boolean = false,
+    val useDegrees: Boolean = true
 )
 
 class CalculatorViewModel(private val container: AppContainer) : ViewModel() {
@@ -34,33 +36,64 @@ class CalculatorViewModel(private val container: AppContainer) : ViewModel() {
             initialValue = emptyList()
         )
 
-    private val operators = setOf('+', '−', '×', '÷')
+    private val operators = setOf('+', '−', '×', '÷', '^')
+    private val sciFunctionKeys = setOf("sin", "cos", "tan", "log", "ln", "√")
+
+    fun toggleScientificMode() {
+        _uiState.update { it.copy(scientificMode = !it.scientificMode) }
+    }
+
+    fun toggleAngleUnit() {
+        _uiState.update { current ->
+            val nextDeg = !current.useDegrees
+            computePreview(current.expression, justEvaluated = current.justEvaluated, scientificMode = current.scientificMode, useDegrees = nextDeg)
+        }
+    }
 
     fun onKeyPress(key: String) {
         when (key) {
-            "AC" -> _uiState.value = CalculatorUiState()
+            "AC" -> _uiState.update { CalculatorUiState(scientificMode = it.scientificMode, useDegrees = it.useDegrees) }
             "⌫" -> {
                 _uiState.update { current ->
                     val next = if (current.justEvaluated) "" else current.expression.dropLast(1)
-                    computePreview(next, justEvaluated = false)
+                    computePreview(next, false, current.scientificMode, current.useDegrees)
                 }
             }
             "=" -> evaluateAndSave()
             "±" -> toggleSign()
+            "x²" -> appendRaw("^2")
+            "n!" -> appendRaw("!")
+            in sciFunctionKeys -> appendFunction("$key(")
             else -> appendToken(key)
+        }
+    }
+
+    private fun appendFunction(func: String) {
+        _uiState.update { current ->
+            val base = if (current.justEvaluated) "" else current.expression
+            computePreview(base + func, false, current.scientificMode, current.useDegrees)
+        }
+    }
+
+    private fun appendRaw(raw: String) {
+        _uiState.update { current ->
+            val base = current.expression
+            if (base.isEmpty()) current
+            else computePreview(base + raw, false, current.scientificMode, current.useDegrees)
         }
     }
 
     private fun appendToken(token: String) {
         _uiState.update { current ->
-            val base = if (current.justEvaluated && token.first() !in operators && token != "%") {
+            val isBinaryOp = token.length == 1 && token[0] in operators
+            val base = if (current.justEvaluated && !isBinaryOp && token != "%" && token != "!") {
                 ""
             } else {
                 current.expression
             }
 
             val next = when {
-                token.length == 1 && token[0] in operators -> {
+                isBinaryOp -> {
                     if (base.isEmpty()) {
                         if (token == "−") "−" else ""
                     } else if (base.last() in operators) {
@@ -73,7 +106,7 @@ class CalculatorViewModel(private val container: AppContainer) : ViewModel() {
                     val lastSegment = base.takeLastWhile { it.isDigit() || it == '.' }
                     when {
                         lastSegment.contains('.') -> base
-                        base.isEmpty() || base.last() in operators -> "${base}0."
+                        base.isEmpty() || base.last() in operators || base.last() == '(' -> "${base}0."
                         else -> "$base."
                     }
                 }
@@ -83,7 +116,7 @@ class CalculatorViewModel(private val container: AppContainer) : ViewModel() {
                 }
                 else -> base + token
             }
-            computePreview(next, justEvaluated = false)
+            computePreview(next, false, current.scientificMode, current.useDegrees)
         }
     }
 
@@ -96,19 +129,19 @@ class CalculatorViewModel(private val container: AppContainer) : ViewModel() {
                 expr.none { it in operators } -> "−$expr"
                 else -> expr
             }
-            computePreview(next, justEvaluated = false)
+            computePreview(next, false, current.scientificMode, current.useDegrees)
         }
     }
 
     private fun evaluateAndSave() {
-        val rawExpr = _uiState.value.expression
-        val expr = rawExpr.trimEnd { it in operators || it == '.' }
+        val current = _uiState.value
+        val expr = current.expression.trimEnd { it in operators || it == '.' }
         if (expr.isBlank()) return
 
-        when (val result = CalculatorEngine.evaluate(expr)) {
+        when (val result = CalculatorEngine.evaluate(expr, useDegrees = current.useDegrees)) {
             is CalcResult.Value -> {
                 val formatted = result.formatted
-                _uiState.value = CalculatorUiState(
+                _uiState.value = current.copy(
                     expression = formatted,
                     preview = "",
                     error = null,
@@ -127,7 +160,9 @@ class CalculatorViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun reuseHistoryItem(item: CalculationEntity) {
-        _uiState.value = computePreview(item.result, justEvaluated = false)
+        _uiState.update { current ->
+            computePreview(item.result, false, current.scientificMode, current.useDegrees)
+        }
     }
 
     fun deleteHistoryItem(id: Long) {
@@ -138,25 +173,22 @@ class CalculatorViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch { container.calculatorRepository.clearAll() }
     }
 
-    private fun computePreview(expression: String, justEvaluated: Boolean): CalculatorUiState {
-        if (expression.isBlank()) return CalculatorUiState()
-        val hasOperator = expression.any { it in operators || it == '%' }
-        if (!hasOperator) {
-            return CalculatorUiState(expression = expression, preview = "", error = null, justEvaluated = justEvaluated)
+    private fun computePreview(
+        expression: String,
+        justEvaluated: Boolean,
+        scientificMode: Boolean,
+        useDegrees: Boolean
+    ): CalculatorUiState {
+        if (expression.isBlank()) {
+            return CalculatorUiState(scientificMode = scientificMode, useDegrees = useDegrees)
         }
-        return when (val eval = CalculatorEngine.evaluate(expression)) {
-            is CalcResult.Value -> CalculatorUiState(
-                expression = expression,
-                preview = eval.formatted,
-                error = null,
-                justEvaluated = justEvaluated
-            )
-            is CalcResult.Error -> CalculatorUiState(
-                expression = expression,
-                preview = "",
-                error = null,
-                justEvaluated = justEvaluated
-            )
+        val hasComputable = expression.any { it in operators || it == '%' || it == '!' || it == '√' || it == 'π' || it == 'e' || it.isLetter() }
+        if (!hasComputable) {
+            return CalculatorUiState(expression, "", null, justEvaluated, scientificMode, useDegrees)
+        }
+        return when (val eval = CalculatorEngine.evaluate(expression, useDegrees = useDegrees)) {
+            is CalcResult.Value -> CalculatorUiState(expression, eval.formatted, null, justEvaluated, scientificMode, useDegrees)
+            is CalcResult.Error -> CalculatorUiState(expression, "", null, justEvaluated, scientificMode, useDegrees)
         }
     }
 

@@ -18,11 +18,16 @@ object QrAndDevUtils {
         content: String,
         sizePx: Int = 512,
         fgColor: Int = AndroidColor.BLACK,
-        bgColor: Int = AndroidColor.WHITE
+        bgColor: Int = AndroidColor.WHITE,
+        marginModules: Int = 2
     ): Bitmap? {
         if (content.isBlank()) return null
         return runCatching {
-            val matrix = QRCodeWriter().encode(content, BarcodeFormat.QR_CODE, sizePx, sizePx)
+            val hints = mapOf(
+                com.google.zxing.EncodeHintType.MARGIN to marginModules.coerceIn(0, 8),
+                com.google.zxing.EncodeHintType.CHARACTER_SET to "UTF-8"
+            )
+            val matrix = QRCodeWriter().encode(content, BarcodeFormat.QR_CODE, sizePx, sizePx, hints)
             val pixels = IntArray(sizePx * sizePx) { i ->
                 val x = i % sizePx
                 val y = i / sizePx

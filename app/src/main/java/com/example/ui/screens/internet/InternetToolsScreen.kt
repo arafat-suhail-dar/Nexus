@@ -283,6 +283,7 @@ private fun DnsAndIpCard() {
 @Composable
 private fun QrGeneratorCard() {
     val context = LocalContext.current
+    var template by remember { mutableStateOf("URL") }
     var text by remember { mutableStateOf("https://nexus.app") }
     val fgOptions = listOf(
         "Black" to AndroidColor.BLACK,
@@ -290,9 +291,20 @@ private fun QrGeneratorCard() {
         "Emerald" to AndroidColor.parseColor("#15803D"),
         "Crimson" to AndroidColor.parseColor("#BE123C")
     )
+    val bgOptions = listOf(
+        "White" to AndroidColor.WHITE,
+        "Ice" to AndroidColor.parseColor("#EFF6FF"),
+        "Mint" to AndroidColor.parseColor("#ECFDF5"),
+        "Sand" to AndroidColor.parseColor("#FEF3C7")
+    )
+    val sizes = listOf(256, 512, 1024)
     var fgColor by remember { mutableIntStateOf(AndroidColor.BLACK) }
-    val bitmap = remember(text, fgColor) {
-        QrAndDevUtils.generateQrBitmap(text, 512, fgColor, AndroidColor.WHITE)
+    var bgColor by remember { mutableIntStateOf(AndroidColor.WHITE) }
+    var marginModules by remember { mutableFloatStateOf(2f) }
+    var outputSize by remember { mutableIntStateOf(512) }
+
+    val bitmap = remember(text, fgColor, bgColor, marginModules.toInt(), outputSize) {
+        QrAndDevUtils.generateQrBitmap(text, outputSize, fgColor, bgColor, marginModules.toInt())
     }
 
     NexusCard(Modifier.fillMaxWidth()) {
@@ -301,17 +313,47 @@ private fun QrGeneratorCard() {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            OutlinedTextField(text, { text = it }, label = { Text("Text, URL, Wi-Fi, or contact") }, modifier = Modifier.fillMaxWidth())
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                val templates = listOf(
+                    "URL" to "https://nexus.app",
+                    "Wi-Fi" to "WIFI:T:WPA;S:MyNetwork;P:password123;;",
+                    "Email" to "mailto:hello@example.com?subject=Hi",
+                    "vCard" to "BEGIN:VCARD\nVERSION:3.0\nFN:Alex Rivera\nTEL:+15550100\nEND:VCARD"
+                )
+                items(templates) { (label, sample) ->
+                    NexusFilterPill(label, template == label, {
+                        template = label
+                        text = sample
+                    })
+                }
+            }
+            OutlinedTextField(text, { text = it }, label = { Text("QR payload ($template)") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+            Text("Foreground Color", style = MaterialTheme.typography.labelLarge, modifier = Modifier.align(Alignment.Start))
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                 items(fgOptions) { (label, color) ->
                     NexusFilterPill(label, fgColor == color, { fgColor = color })
+                }
+            }
+            Text("Background Color", style = MaterialTheme.typography.labelLarge, modifier = Modifier.align(Alignment.Start))
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                items(bgOptions) { (label, color) ->
+                    NexusFilterPill(label, bgColor == color, { bgColor = color })
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("Quiet-zone padding: ${marginModules.toInt()}", style = MaterialTheme.typography.labelMedium)
+            }
+            Slider(marginModules, { marginModules = it }, valueRange = 0f..6f, steps = 5)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                sizes.forEach { s ->
+                    NexusFilterPill("${s}px", outputSize == s, { outputSize = s })
                 }
             }
             if (bitmap != null) {
                 Image(bitmap = bitmap.asImageBitmap(), contentDescription = "Generated QR Code", modifier = Modifier.size(220.dp))
                 Button(onClick = {
                     runCatching {
-                        val file = File(context.cacheDir, "nexus_qr.png")
+                        val file = File(context.cacheDir, "nexus_qr_${outputSize}.png")
                         FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
                         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
                         val share = Intent(Intent.ACTION_SEND).apply {
@@ -321,7 +363,7 @@ private fun QrGeneratorCard() {
                         }
                         context.startActivity(Intent.createChooser(share, "Share QR Code"))
                     }
-                }) { Text("Share QR Image") }
+                }) { Text("Share ${outputSize}px QR PNG") }
             }
         }
     }
@@ -542,20 +584,12 @@ private fun UuidRngCaseCard() {
 
 @Composable
 private fun MarkdownPreviewCard() {
-    var md by remember { mutableStateOf("# NEXUS Notes\n- Offline ready\n- **Fast** & clean\n> Write markdown above") }
+    var md by remember { mutableStateOf("# NEXUS Notes\n- Offline ready\n- [x] Scientific calculator\n- [ ] Review flashcards\n> **Fast** & clean with `inline code`\n```kotlin\nval nexus = \"ready\"\n```") }
     NexusCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedTextField(md, { md = it }, label = { Text("Markdown source") }, minLines = 4, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(md, { md = it }, label = { Text("Markdown source") }, minLines = 5, modifier = Modifier.fillMaxWidth())
             Text("Preview", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-            md.lines().forEach { line ->
-                when {
-                    line.startsWith("# ") -> Text(line.removePrefix("# "), style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold))
-                    line.startsWith("## ") -> Text(line.removePrefix("## "), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold))
-                    line.startsWith("- ") -> Text("• ${line.removePrefix("- ").replace("**", "")}", style = MaterialTheme.typography.bodyMedium)
-                    line.startsWith("> ") -> Text("│ ${line.removePrefix("> ")}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    else -> Text(line.replace("**", ""), style = MaterialTheme.typography.bodyMedium)
-                }
-            }
+            com.example.ui.components.MarkdownPreview(markdown = md)
         }
     }
 }

@@ -155,8 +155,59 @@ private fun AppLockGateScreen(
     saltHex: String,
     onUnlocked: () -> Unit
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     var pinInput by remember { mutableStateOf("") }
     var errorText by remember { mutableStateOf<String?>(null) }
+
+    val biometricAvailable = remember(context) {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            val bm = context.getSystemService(android.hardware.biometrics.BiometricManager::class.java)
+            bm?.canAuthenticate(
+                android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG or
+                    android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL
+            ) == android.hardware.biometrics.BiometricManager.BIOMETRIC_SUCCESS
+        } else {
+            android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P
+        }
+    }
+
+    val launchBiometric: () -> Unit = {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+            runCatching {
+                val builder = android.hardware.biometrics.BiometricPrompt.Builder(context)
+                    .setTitle("Unlock NEXUS")
+                    .setSubtitle("Authenticate to access your utilities")
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                    builder.setAllowedAuthenticators(
+                        android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG or
+                            android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL
+                    )
+                } else {
+                    builder.setNegativeButton("Use PIN", context.mainExecutor) { _, _ -> }
+                }
+                val prompt = builder.build()
+                prompt.authenticate(
+                    android.os.CancellationSignal(),
+                    context.mainExecutor,
+                    object : android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
+                        override fun onAuthenticationSucceeded(result: android.hardware.biometrics.BiometricPrompt.AuthenticationResult?) {
+                            onUnlocked()
+                        }
+
+                        override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
+                            if (errorCode != android.hardware.biometrics.BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED &&
+                                errorCode != android.hardware.biometrics.BiometricPrompt.BIOMETRIC_ERROR_CANCELED
+                            ) {
+                                errorText = errString?.toString() ?: "Biometric auth unavailable. Enter PIN."
+                            }
+                        }
+                    }
+                )
+            }.onFailure {
+                errorText = "Biometric prompt unavailable. Please use your PIN."
+            }
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -182,7 +233,7 @@ private fun AppLockGateScreen(
                 color = MaterialTheme.colorScheme.onBackground
             )
             Text(
-                text = "Enter your PIN to continue.",
+                text = if (biometricAvailable) "Enter your PIN or use device biometrics." else "Enter your PIN to continue.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -223,7 +274,19 @@ private fun AppLockGateScreen(
                     .height(50.dp)
                     .testTag("applock_unlock_button")
             ) {
-                Text("Unlock")
+                Text("Unlock with PIN")
+            }
+            if (biometricAvailable) {
+                androidx.compose.material3.OutlinedButton(
+                    onClick = launchBiometric,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
+                        .testTag("applock_biometric_button")
+                ) {
+                    Text("Use Biometrics / Device Lock")
+                }
             }
         }
     }

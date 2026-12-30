@@ -64,6 +64,7 @@ import java.util.Locale
 import kotlin.math.sqrt
 
 private enum class EduTab(val label: String) {
+    PLANNER("Study Plan"),
     FORMULAS("Formulas"),
     SOLVER("Math Solver"),
     PERIODIC("Periodic Table"),
@@ -127,6 +128,14 @@ fun EducationScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 when (tab) {
+                    EduTab.PLANNER -> item {
+                        StudyPlannerCard(
+                            flashcards = flashcards,
+                            vocabCount = vocab.size,
+                            container = container,
+                            onJumpToFlashcards = { tab = EduTab.FLASHCARDS }
+                        )
+                    }
                     EduTab.FORMULAS -> {
                         items(EducationData.formulas) { f ->
                             NexusCard(Modifier.fillMaxWidth()) {
@@ -412,6 +421,119 @@ private fun DictionaryLookupCard(onSaveWord: (String, String, String) -> Unit) {
                     onSaveWord(word.trim(), def, resultEx)
                     status = "Saved to vocabulary notebook!"
                 }) { Text("Save to Notebook") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StudyPlannerCard(
+    flashcards: List<FlashcardEntity>,
+    vocabCount: Int,
+    container: AppContainer,
+    onJumpToFlashcards: () -> Unit
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var topic by remember { mutableStateOf("Daily Review") }
+    var delayMin by remember { mutableIntStateOf(60) }
+    var reminderStatus by remember { mutableStateOf<String?>(null) }
+
+    val notifLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { }
+
+    val totalCards = flashcards.size
+    val masteredCards = flashcards.count { it.masteryLevel >= 4 }
+    val weakCards = flashcards.filter { it.masteryLevel < 3 }
+    val readinessPct = if (totalCards == 0) 0 else ((flashcards.sumOf { it.masteryLevel } * 100) / (totalCards * 5))
+    val deckGroups = flashcards.groupBy { it.deck.ifBlank { "General" } }
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        NexusCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Study Progress Tracking", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Readiness: $readinessPct% · $masteredCards/$totalCards mastered · $vocabCount vocab words",
+                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMono),
+                    color = MaterialTheme.colorScheme.primary
+                )
+                androidx.compose.material3.LinearProgressIndicator(
+                    progress = { readinessPct / 100f },
+                    modifier = Modifier.fillMaxWidth().height(8.dp)
+                )
+                Text("Mastery Distribution (L0–L5)", style = MaterialTheme.typography.labelLarge)
+                for (lvl in 0..5) {
+                    val count = flashcards.count { it.masteryLevel == lvl }
+                    val frac = if (totalCards == 0) 0f else count.toFloat() / totalCards.toFloat()
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text("L$lvl", style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMono), modifier = Modifier.width(24.dp))
+                        androidx.compose.material3.LinearProgressIndicator(
+                            progress = { frac },
+                            modifier = Modifier.weight(1f).height(6.dp)
+                        )
+                        Text("$count", style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMono), modifier = Modifier.width(24.dp))
+                    }
+                }
+                if (deckGroups.isNotEmpty()) {
+                    Text("Decks: ${deckGroups.entries.joinToString(" · ") { "${it.key} (${it.value.size})" }}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (weakCards.isNotEmpty()) {
+                    OutlinedButton(onClick = onJumpToFlashcards) {
+                        Text("Review ${weakCards.size} Weak Card${if (weakCards.size == 1) "" else "s"} (< L3)")
+                    }
+                } else if (totalCards == 0) {
+                    Text("Add flashcards in the Flashcards tab to unlock live mastery analytics.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+
+        NexusCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Schedule Revision Reminder", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Queues a real local notification via WorkManager so you remember to revise.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedTextField(
+                    value = topic,
+                    onValueChange = { topic = it },
+                    label = { Text("Topic or Deck") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    val options = listOf(15 to "15m", 60 to "1h", 240 to "4h", 1440 to "24h")
+                    items(options) { (mins, label) ->
+                        NexusFilterPill(label, delayMin == mins, { delayMin = mins })
+                    }
+                }
+                Button(
+                    onClick = {
+                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
+                            !com.example.notifications.NotificationHelper.hasNotificationPermission(context)
+                        ) {
+                            notifLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                        val label = topic.trim().ifBlank { "Study Session" }
+                        container.alarmScheduler.scheduleRevisionReminder(
+                            topic = label,
+                            message = "Time to revise $label (${weakCards.size} card(s) below L3).",
+                            delayMinutes = delayMin.toLong()
+                        )
+                        val durText = if (delayMin >= 60) "${delayMin / 60}h" else "${delayMin}m"
+                        reminderStatus = "Reminder scheduled for \"$label\" in $durText."
+                    }
+                ) {
+                    Text("Set Revision Reminder")
+                }
+                reminderStatus?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                }
             }
         }
     }

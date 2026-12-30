@@ -126,4 +126,39 @@ class NexusDomainTest {
         assertEquals("hello-world-test", QrAndDevUtils.toKebabCase("Hello World Test!"))
         assertEquals("helloWorldTest", QrAndDevUtils.toCamelCase("Hello World Test!"))
     }
+
+    @Test
+    fun scientificCalculator_evaluatesFunctionsPowersAndFactorials() {
+        fun evalVal(expr: String, deg: Boolean = true): Double {
+            val res = CalculatorEngine.evaluate(expr, useDegrees = deg)
+            assertTrue("Expected Value for $expr but got $res", res is CalcResult.Value)
+            return (res as CalcResult.Value).raw
+        }
+
+        assertEquals(1.0, evalVal("sin(90)", deg = true), 1e-6)
+        assertEquals(1.0, evalVal("cos(0)", deg = true), 1e-6)
+        assertEquals(1.0, evalVal("sin(π/2)", deg = false), 1e-6)
+        assertEquals(4.0, evalVal("sqrt(16)"), 1e-6)
+        assertEquals(2.0, evalVal("log(100)"), 1e-6)
+        assertEquals(1.0, evalVal("ln(e)"), 1e-6)
+        assertEquals(1024.0, evalVal("2^10"), 1e-6)
+        assertEquals(120.0, evalVal("5!"), 1e-6)
+        assertEquals(25.0, evalVal("(2+3)^2"), 1e-6)
+    }
+
+    @Test
+    fun colorAndAsciiUtils_convertsHslAndRendersAscii() {
+        assertEquals(Triple(0, 100, 50), com.example.domain.ColorAndAsciiUtils.rgbToHsl(255, 0, 0))
+        assertEquals(Triple(0, 0, 100), com.example.domain.ColorAndAsciiUtils.rgbToHsl(255, 255, 255))
+        assertEquals(Triple(0, 0, 0), com.example.domain.ColorAndAsciiUtils.rgbToHsl(0, 0, 0))
+        val cobalt = com.example.domain.ColorAndAsciiUtils.rgbToHsl(37, 87, 214)
+        assertTrue(cobalt.first in 220..226)
+        assertTrue(cobalt.second in 65..75)
+        assertNotNull(com.example.domain.ColorAndAsciiUtils.parseHexColor("#2557D6"))
+
+        val block = com.example.domain.ColorAndAsciiUtils.renderBlockAscii("HI", "Block Font")
+        assertEquals(5, block.lines().size)
+        val banner = com.example.domain.ColorAndAsciiUtils.renderBlockAscii("NEXUS", "Banner Box")
+        assertTrue(banner.contains("NEXUS"))
+    }
 }

@@ -57,6 +57,23 @@ class AlarmScheduler(private val context: Context) {
         taskIds.forEach { wm.cancelUniqueWork(taskWorkName(it)) }
     }
 
+    fun scheduleRevisionReminder(topic: String, message: String, delayMinutes: Long) {
+        val safeMinutes = delayMinutes.coerceAtLeast(1L)
+        val input = Data.Builder()
+            .putLong(TaskReminderWorker.KEY_TASK_ID, 90_000L + (topic.hashCode() and 0x7FFF))
+            .putString(TaskReminderWorker.KEY_TASK_TITLE, "Study Revision: $topic")
+            .putString(TaskReminderWorker.KEY_TASK_DESC, message)
+            .build()
+
+        val request = OneTimeWorkRequestBuilder<TaskReminderWorker>()
+            .setInitialDelay(safeMinutes, TimeUnit.MINUTES)
+            .setInputData(input)
+            .build()
+
+        val key = "nexus_revision_${topic.trim().lowercase().replace(Regex("[^a-z0-9]+"), "_")}"
+        WorkManager.getInstance(context).enqueueUniqueWork(key, ExistingWorkPolicy.REPLACE, request)
+    }
+
     fun scheduleAlarm(alarm: AlarmEntity) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
         val pendingIntent = alarmPendingIntent(alarm.id, alarm.label)

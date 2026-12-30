@@ -400,7 +400,7 @@ NEXUS/
 │
 ├── .github/
 │   └── workflows/
-│       └── android-build.yml
+│       └── android-apk.yml
 │
 ├── app/
 │   └── src/
@@ -453,7 +453,15 @@ git clone YOUR_REPOSITORY_URL
 cd NEXUS
 ```
 
-### Build the APK
+### Updatable Debug APK Builds & Releases (GitHub Actions)
+
+The CI/CD workflow builds **updatable debug APKs** signed with the same debug keystore on every run, with an automatically increasing `versionCode` so each new APK installs directly over the previous one without uninstalling.
+
+- **Keystore source**: Uses the `DEBUG_KEYSTORE_BASE64` GitHub secret if configured, or falls back to the repository's `debug.keystore.base64` file. It never generates a throwaway random keystore, keeping updates and Firebase SHA-1 consistent.
+- **Release tags**: Push a tag like `v1`, `v2`, or `v1.1` (or run the **Android Debug APK** workflow manually with `tag_name`) to publish a GitHub Release with `nexus-<tag>-debug.apk` attached. No nightly or pre-release tags are published.
+- **Optional secrets**: `DEBUG_KEYSTORE_BASE64` (override repo keystore), `WEATHER_API_KEY` (WeatherAPI.com forecasts), and `GOOGLE_SERVICES_JSON` (Firebase configuration).
+
+### Build the Debug APK Locally
 
 **Windows:**
 

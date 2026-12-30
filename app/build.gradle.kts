@@ -16,8 +16,10 @@ android {
     applicationId = "com.nexus.app"
     minSdk = 24
     targetSdk = 37
-    versionCode = 1
-    versionName = "1.0"
+    versionCode =
+      providers.environmentVariable("VERSION_CODE").orNull?.toIntOrNull()?.takeIf { it > 0 } ?: 1
+    versionName =
+      providers.environmentVariable("VERSION_NAME").orNull?.takeIf { it.isNotBlank() } ?: "1.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

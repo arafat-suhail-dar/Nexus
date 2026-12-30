@@ -5,15 +5,44 @@ import android.util.Log
 import com.example.BuildConfig
 import com.example.core.NetworkUtils
 import com.example.data.local.CachedWeatherEntity
+import com.example.data.local.EcosystemDao
 import com.example.data.local.WeatherCacheDao
+import com.example.data.local.WeatherHistoryEntity
 import com.squareup.moshi.Moshi
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
 import retrofit2.HttpException
 import java.io.IOException
 import java.net.SocketTimeoutException
 import java.util.Locale
 
 private const val TAG = "WeatherRepository"
+
+data class HourlyForecastPoint(
+    val timeLabel: String,
+    val tempCelsius: Double,
+    val rainChancePct: Int,
+    val conditionCode: String
+)
+
+data class DailyForecastPoint(
+    val date: String,
+    val minTempCelsius: Double,
+    val maxTempCelsius: Double,
+    val rainChancePct: Int,
+    val totalPrecipMm: Double,
+    val uvIndex: Double,
+    val condition: String,
+    val conditionCode: String,
+    val sunrise: String,
+    val sunset: String
+)
+
+data class WeatherAlertItem(
+    val event: String,
+    val headline: String,
+    val severity: String
+)
 
 data class WeatherSnapshot(
     val cityName: String,
@@ -28,7 +57,17 @@ data class WeatherSnapshot(
     val conditionCode: String,
     val sourceLabel: String,
     val updatedAt: Long,
-    val isFromCache: Boolean
+    val isFromCache: Boolean,
+    val uvIndex: Double = 0.0,
+    val rainChancePct: Int = 0,
+    val precipMm: Double = 0.0,
+    val aqiEpaIndex: Int? = null,
+    val pm25: Double? = null,
+    val sunrise: String = "",
+    val sunset: String = "",
+    val hourlyForecast: List<HourlyForecastPoint> = emptyList(),
+    val dailyForecast: List<DailyForecastPoint> = emptyList(),
+    val alerts: List<WeatherAlertItem> = emptyList()
 )
 
 sealed interface WeatherFetchResult {
@@ -41,6 +80,7 @@ class WeatherRepository(
     private val context: Context,
     private val weatherApiService: WeatherApiService,
     private val weatherCacheDao: WeatherCacheDao,
+    private val weatherHistoryDao: EcosystemDao,
     private val moshi: Moshi
 ) {
     private val errorAdapter by lazy { moshi.adapter(WeatherApiErrorEnvelope::class.java) }
@@ -51,6 +91,8 @@ class WeatherRepository(
             key != "MY_WEATHER_API_KEY" &&
             !key.startsWith("YOUR_")
     }
+
+    fun observeHistory(): Flow<List<WeatherHistoryEntity>> = weatherHistoryDao.observeWeatherHistory()
 
     suspend fun getCachedLatest(): WeatherSnapshot? {
         return weatherCacheDao.getLatest()?.toSnapshot(isFromCache = true)
@@ -110,9 +152,19 @@ class WeatherRepository(
                 apiKey = BuildConfig.WEATHER_API_KEY.trim(),
                 query = query
             )
-            val entity = mapResponse(response, cacheKeyOverride, fallbackCity = query)
+            val entity = mapToCacheEntity(response, cacheKeyOverride, fallbackCity = query)
+            val snapshot = mapToSnapshot(response, entity, isFromCache = false)
             weatherCacheDao.upsert(entity)
-            WeatherFetchResult.Success(entity.toSnapshot(isFromCache = false))
+            weatherHistoryDao.insertWeatherHistory(
+                WeatherHistoryEntity(
+                    cityName = entity.cityName,
+                    tempCelsius = entity.tempCelsius,
+                    humidity = entity.humidity,
+                    condition = entity.condition,
+                    recordedAt = entity.updatedAt
+                )
+            )
+            WeatherFetchResult.Success(snapshot)
         } catch (e: CancellationException) {
             throw e
         } catch (e: SocketTimeoutException) {
@@ -174,7 +226,7 @@ class WeatherRepository(
         }
     }
 
-    private fun mapResponse(
+    private fun mapToCacheEntity(
         resp: WeatherApiForecastResponse,
         cacheKeyOverride: String?,
         fallbackCity: String
@@ -200,6 +252,69 @@ class WeatherRepository(
             conditionCode = mapConditionCode(current.condition?.code),
             sourceLabel = "WeatherAPI.com",
             updatedAt = System.currentTimeMillis()
+        )
+    }
+
+    private fun mapToSnapshot(
+        resp: WeatherApiForecastResponse,
+        entity: CachedWeatherEntity,
+        isFromCache: Boolean
+    ): WeatherSnapshot {
+        val current = resp.current
+        val forecastDays = resp.forecast?.forecastday.orEmpty()
+        val firstDay = forecastDays.firstOrNull()
+
+        val hourly = forecastDays
+            .flatMap { it.hour.orEmpty() }
+            .take(24)
+            .map { hr ->
+                val rawTime = hr.time.orEmpty()
+                val label = rawTime.substringAfter(" ").ifBlank { rawTime }
+                HourlyForecastPoint(
+                    timeLabel = label,
+                    tempCelsius = hr.tempC ?: entity.tempCelsius,
+                    rainChancePct = hr.chanceOfRain ?: 0,
+                    conditionCode = mapConditionCode(hr.condition?.code)
+                )
+            }
+
+        val daily = forecastDays.map { fd ->
+            DailyForecastPoint(
+                date = fd.date.orEmpty(),
+                minTempCelsius = fd.day?.minTempC ?: entity.tempMinCelsius,
+                maxTempCelsius = fd.day?.maxTempC ?: entity.tempMaxCelsius,
+                rainChancePct = fd.day?.rainChance ?: 0,
+                totalPrecipMm = fd.day?.totalPrecipMm ?: 0.0,
+                uvIndex = fd.day?.uv ?: 0.0,
+                condition = fd.day?.condition?.text.orEmpty().ifBlank { "Clear" },
+                conditionCode = mapConditionCode(fd.day?.condition?.code),
+                sunrise = fd.astro?.sunrise.orEmpty(),
+                sunset = fd.astro?.sunset.orEmpty()
+            )
+        }
+
+        val alerts = resp.alerts?.alert.orEmpty().mapNotNull { a ->
+            val event = a.event?.trim().orEmpty()
+            val headline = a.headline?.trim().orEmpty()
+            if (event.isEmpty() && headline.isEmpty()) null
+            else WeatherAlertItem(
+                event = event.ifBlank { "Weather Alert" },
+                headline = headline.ifBlank { event },
+                severity = a.severity?.trim().orEmpty().ifBlank { "Advisory" }
+            )
+        }
+
+        return entity.toSnapshot(isFromCache = isFromCache).copy(
+            uvIndex = current?.uv ?: firstDay?.day?.uv ?: 0.0,
+            rainChancePct = firstDay?.day?.rainChance ?: 0,
+            precipMm = current?.precipMm ?: firstDay?.day?.totalPrecipMm ?: 0.0,
+            aqiEpaIndex = current?.airQuality?.usEpaIndex,
+            pm25 = current?.airQuality?.pm2_5,
+            sunrise = firstDay?.astro?.sunrise.orEmpty(),
+            sunset = firstDay?.astro?.sunset.orEmpty(),
+            hourlyForecast = hourly,
+            dailyForecast = daily,
+            alerts = alerts
         )
     }
 

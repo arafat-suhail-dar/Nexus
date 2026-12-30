@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="shortcut_ai"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_ai_short">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.nexus.app"
+            android:targetClass="com.example.MainActivity">
+            <extra android:name="nexus_route" android:value="tool_ai" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="shortcut_tasks"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_tasks_short">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.nexus.app"
+            android:targetClass="com.example.MainActivity">
+            <extra android:name="nexus_route" android:value="tool_tasks" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="shortcut_notes"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_notes_short">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.nexus.app"
+            android:targetClass="com.example.MainActivity">
+            <extra android:name="nexus_route" android:value="tool_notes" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="shortcut_calculator"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_calc_short">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.nexus.app"
+            android:targetClass="com.example.MainActivity">
+            <extra android:name="nexus_route" android:value="tool_calculator" />
+        </intent>
+    </shortcut>
+</shortcuts>

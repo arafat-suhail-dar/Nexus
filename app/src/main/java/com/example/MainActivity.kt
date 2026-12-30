@@ -5,9 +5,26 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -15,10 +32,18 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.core.SecurityCrypto
 import com.example.core.configureAppCheck
+import com.example.data.local.AccentPalette
 import com.example.data.local.ThemeMode
 import com.example.data.local.UserSettings
 import com.example.ui.navigation.NexusAppShell
@@ -43,6 +68,7 @@ class MainActivity : ComponentActivity() {
 
         val container = (application as NexusApplication).container
         val isFirebaseReady = FirebaseApp.getApps(this).isNotEmpty()
+        val initialRoute = intent?.getStringExtra("nexus_route")
 
         setContent {
             val loadedSettings by container.preferences.settingsFlow
@@ -50,6 +76,7 @@ class MainActivity : ComponentActivity() {
             var currentUser by remember {
                 mutableStateOf<FirebaseUser?>(if (isFirebaseReady) Firebase.auth.currentUser else null)
             }
+            var isPinUnlocked by rememberSaveable { mutableStateOf(false) }
             val scope = rememberCoroutineScope()
 
             DisposableEffect(isFirebaseReady) {
@@ -77,13 +104,24 @@ class MainActivity : ComponentActivity() {
             }
 
             val settings = loadedSettings
-            NexusTheme(themeMode = settings?.themeMode ?: ThemeMode.LIGHT) {
+            NexusTheme(
+                themeMode = settings?.themeMode ?: ThemeMode.LIGHT,
+                accentPalette = settings?.accentPalette ?: AccentPalette.COBALT,
+                fontScale = settings?.fontScale ?: 1.0f
+            ) {
                 when {
                     settings == null -> {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .background(MaterialTheme.colorScheme.background)
+                        )
+                    }
+                    settings.appLockEnabled && settings.appLockPinHash.isNotBlank() && !isPinUnlocked -> {
+                        AppLockGateScreen(
+                            expectedHash = settings.appLockPinHash,
+                            saltHex = settings.appLockPinSalt,
+                            onUnlocked = { isPinUnlocked = true }
                         )
                     }
                     currentUser == null && !settings.isGuestMode -> {
@@ -99,10 +137,93 @@ class MainActivity : ComponentActivity() {
                     else -> {
                         val sessionKey = currentUser?.uid ?: "guest"
                         key(sessionKey) {
-                            NexusAppShell(container = container)
+                            NexusAppShell(
+                                container = container,
+                                initialRoute = initialRoute
+                            )
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppLockGateScreen(
+    expectedHash: String,
+    saltHex: String,
+    onUnlocked: () -> Unit
+) {
+    var pinInput by remember { mutableStateOf("") }
+    var errorText by remember { mutableStateOf<String?>(null) }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .padding(24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            modifier = Modifier.widthIn(max = 360.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Lock,
+                contentDescription = "App locked",
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(48.dp)
+            )
+            Text(
+                text = "NEXUS Locked",
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            Text(
+                text = "Enter your PIN to continue.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            OutlinedTextField(
+                value = pinInput,
+                onValueChange = {
+                    if (it.length <= 8 && it.all(Char::isDigit)) {
+                        pinInput = it
+                        errorText = null
+                    }
+                },
+                label = { Text("PIN") },
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                singleLine = true,
+                isError = errorText != null,
+                supportingText = errorText?.let { msg -> { Text(msg) } },
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("applock_pin_input")
+            )
+            Spacer(Modifier.height(4.dp))
+            Button(
+                onClick = {
+                    val computed = SecurityCrypto.hashPinWithSalt(pinInput, saltHex)
+                    if (computed == expectedHash) {
+                        onUnlocked()
+                    } else {
+                        errorText = "Incorrect PIN. Please try again."
+                        pinInput = ""
+                    }
+                },
+                enabled = pinInput.length >= 4,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp)
+                    .testTag("applock_unlock_button")
+            ) {
+                Text("Unlock")
             }
         }
     }

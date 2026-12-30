@@ -29,7 +29,11 @@ import androidx.compose.material.icons.outlined.Air
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.DeviceThermostat
 import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.Umbrella
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material.icons.outlined.WaterDrop
+import androidx.compose.material.icons.outlined.WbSunny
+import androidx.compose.material.icons.outlined.WbTwilight
 import androidx.compose.material.icons.rounded.AcUnit
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Grain
@@ -41,6 +45,7 @@ import androidx.compose.material.icons.rounded.WbCloudy
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -67,16 +72,20 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.example.R
 import com.example.core.LocationHelper
 import com.example.core.TimeFormatters
+import com.example.data.remote.DailyForecastPoint
+import com.example.data.remote.HourlyForecastPoint
 import com.example.data.remote.WeatherSnapshot
 import com.example.ui.components.NexusCard
 import com.example.ui.components.NexusEmptyState
 import com.example.ui.components.NexusFilterPill
+import com.example.ui.components.NexusSectionHeader
 import com.example.ui.components.NexusStatusBadge
 import com.example.ui.components.NexusSubTopBar
 import com.example.ui.theme.JetBrainsMono
@@ -84,6 +93,8 @@ import com.example.ui.theme.NexusAmber
 import com.example.ui.theme.NexusAmberLight
 import com.example.ui.theme.NexusCobalt
 import com.example.ui.theme.NexusCobaltLight
+import com.example.ui.theme.NexusEmerald
+import java.util.Locale
 import kotlin.math.roundToInt
 
 @Composable
@@ -96,6 +107,7 @@ fun WeatherScreen(
     val savedCities by viewModel.savedCities.collectAsStateWithLifecycle()
     val useCelsius by viewModel.useCelsius.collectAsStateWithLifecycle()
     val locationStatus by viewModel.locationStatus.collectAsStateWithLifecycle()
+    val history by viewModel.weatherHistory.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var askedLocationOnce by rememberSaveable { mutableStateOf(false) }
 
@@ -148,7 +160,7 @@ fun WeatherScreen(
     ) {
         NexusSubTopBar(
             title = "Weather",
-            subtitle = "WeatherAPI.com",
+            subtitle = "7-day, hourly, AQI & alerts",
             onBack = onBack,
             actions = {
                 IconButton(
@@ -340,10 +352,47 @@ fun WeatherScreen(
                         }
                     }
 
+                    // Weather alerts banner
+                    if (snap.alerts.isNotEmpty()) {
+                        items(snap.alerts) { alert ->
+                            NexusCard(
+                                containerColor = MaterialTheme.colorScheme.errorContainer,
+                                borderColor = MaterialTheme.colorScheme.error.copy(alpha = 0.3f),
+                                elevation = 0.dp
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalAlignment = Alignment.Top
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.WarningAmber,
+                                        contentDescription = "Weather alert",
+                                        tint = MaterialTheme.colorScheme.error,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(Modifier.width(10.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "${alert.event} (${alert.severity})",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = MaterialTheme.colorScheme.onErrorContainer
+                                        )
+                                        Text(
+                                            text = alert.headline,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onErrorContainer
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     item {
                         WeatherHeroCard(snapshot = snap, useCelsius = useCelsius)
                     }
 
+                    // Primary metrics row
                     item {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -367,6 +416,133 @@ fun WeatherScreen(
                                 value = formatTemp(snap.feelsLikeCelsius, useCelsius),
                                 modifier = Modifier.weight(1f)
                             )
+                        }
+                    }
+
+                    // Environment row: Rain, UV, Precipitation
+                    item {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            WeatherMetricCard(
+                                icon = Icons.Outlined.Umbrella,
+                                label = "Rain Chance",
+                                value = "${snap.rainChancePct}%",
+                                modifier = Modifier.weight(1f)
+                            )
+                            WeatherMetricCard(
+                                icon = Icons.Outlined.WbSunny,
+                                label = "UV Index",
+                                value = String.format(Locale.US, "%.1f", snap.uvIndex),
+                                modifier = Modifier.weight(1f)
+                            )
+                            WeatherMetricCard(
+                                icon = Icons.Outlined.WaterDrop,
+                                label = "Precip",
+                                value = String.format(Locale.US, "%.1f mm", snap.precipMm),
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+
+                    // Air Quality & Sun times card
+                    if (snap.aqiEpaIndex != null || snap.sunrise.isNotBlank()) {
+                        item {
+                            NexusCard(elevation = 1.dp) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(16.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text(
+                                            text = "Air Quality (US EPA)",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        val aqiLabel = aqiLabel(snap.aqiEpaIndex)
+                                        Text(
+                                            text = if (snap.aqiEpaIndex != null) "${snap.aqiEpaIndex} · $aqiLabel" else "Not reported",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = if ((snap.aqiEpaIndex ?: 0) <= 2) NexusEmerald else NexusAmber
+                                        )
+                                        snap.pm25?.let {
+                                            Text(
+                                                text = "PM2.5: ${String.format(Locale.US, "%.1f", it)} µg/m³",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                    if (snap.sunrise.isNotBlank() || snap.sunset.isNotBlank()) {
+                                        Column(
+                                            horizontalAlignment = Alignment.End,
+                                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.WbTwilight,
+                                                    contentDescription = null,
+                                                    tint = NexusAmber,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                                Spacer(Modifier.width(4.dp))
+                                                Text(
+                                                    text = "Sun Cycle",
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                            Text(
+                                                text = "↑ ${snap.sunrise.ifBlank { "—" }}",
+                                                style = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMono),
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                            Text(
+                                                text = "↓ ${snap.sunset.ifBlank { "—" }}",
+                                                style = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMono),
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Hourly forecast
+                    if (snap.hourlyForecast.isNotEmpty()) {
+                        item {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                NexusSectionHeader(title = "Hourly Forecast (24h)")
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    items(snap.hourlyForecast) { point ->
+                                        HourlyCard(point = point, useCelsius = useCelsius)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // 7-day forecast
+                    if (snap.dailyForecast.isNotEmpty()) {
+                        item {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                NexusSectionHeader(title = "${snap.dailyForecast.size}-Day Forecast")
+                                NexusCard(elevation = 1.dp) {
+                                    Column {
+                                        snap.dailyForecast.forEachIndexed { idx, day ->
+                                            DailyForecastRow(day = day, useCelsius = useCelsius)
+                                            if (idx < snap.dailyForecast.lastIndex) {
+                                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
 
@@ -409,8 +585,134 @@ fun WeatherScreen(
                 }
             }
 
+            // Locally saved weather history
+            if (history.isNotEmpty()) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        NexusSectionHeader(title = "Recent Weather History")
+                        NexusCard(elevation = 0.5.dp) {
+                            Column {
+                                history.take(6).forEachIndexed { index, entry ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = entry.cityName,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                            Text(
+                                                text = "${entry.condition} · ${entry.humidity}% · ${TimeFormatters.formatRelativeTime(entry.recordedAt)}",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        Text(
+                                            text = formatTemp(entry.tempCelsius, useCelsius),
+                                            style = MaterialTheme.typography.titleSmall.copy(fontFamily = JetBrainsMono),
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
+                                    if (index < history.take(6).lastIndex) {
+                                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             item { Spacer(Modifier.height(16.dp)) }
         }
+    }
+}
+
+@Composable
+private fun HourlyCard(point: HourlyForecastPoint, useCelsius: Boolean) {
+    NexusCard(elevation = 0.5.dp, modifier = Modifier.width(74.dp)) {
+        Column(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(
+                text = point.timeLabel,
+                style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMono),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Icon(
+                imageVector = conditionIcon(point.conditionCode),
+                contentDescription = point.conditionCode,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp)
+            )
+            Text(
+                text = formatTemp(point.tempCelsius, useCelsius),
+                style = MaterialTheme.typography.titleSmall.copy(fontFamily = JetBrainsMono),
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = "${point.rainChancePct}%",
+                style = MaterialTheme.typography.labelSmall,
+                color = NexusCobalt
+            )
+        }
+    }
+}
+
+@Composable
+private fun DailyForecastRow(day: DailyForecastPoint, useCelsius: Boolean) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(modifier = Modifier.weight(1.2f)) {
+            Text(
+                text = day.date,
+                style = MaterialTheme.typography.titleSmall.copy(fontFamily = JetBrainsMono),
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = day.condition,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                imageVector = conditionIcon(day.conditionCode),
+                contentDescription = day.condition,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp)
+            )
+            Text(
+                text = "${day.rainChancePct}%",
+                style = MaterialTheme.typography.labelSmall,
+                color = NexusCobalt
+            )
+        }
+        Text(
+            text = "${formatTemp(day.minTempCelsius, useCelsius)} / ${formatTemp(day.maxTempCelsius, useCelsius)}",
+            style = MaterialTheme.typography.labelLarge.copy(fontFamily = JetBrainsMono),
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(start = 12.dp)
+        )
     }
 }
 
@@ -542,6 +844,16 @@ private fun WeatherMetricCard(
             )
         }
     }
+}
+
+private fun aqiLabel(epaIndex: Int?): String = when (epaIndex) {
+    1 -> "Good"
+    2 -> "Moderate"
+    3 -> "Sensitive"
+    4 -> "Unhealthy"
+    5 -> "Very Unhealthy"
+    6 -> "Hazardous"
+    else -> "Unknown"
 }
 
 private fun formatTemp(celsius: Double, useCelsius: Boolean): String {

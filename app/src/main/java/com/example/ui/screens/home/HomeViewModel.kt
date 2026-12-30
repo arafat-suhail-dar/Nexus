@@ -28,7 +28,8 @@ data class HomeUiState(
     val noteCount: Int = 0,
     val cachedWeather: WeatherSnapshot? = null,
     val useCelsius: Boolean = true,
-    val defaultCity: String = "San Francisco"
+    val defaultCity: String = "San Francisco",
+    val dashboardOrder: List<String> = com.example.data.local.DEFAULT_DASHBOARD_ORDER
 )
 
 class HomeViewModel(private val container: AppContainer) : ViewModel() {
@@ -81,7 +82,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     }.combine(searchQuery) { local, query ->
         val trimmed = query.trim().lowercase()
         val favorites = NexusTool.entries.filter { it.id in local.settings.favoriteToolIds }
-        val recent = local.recentIds.mapNotNull { NexusTool.fromId(it) }.take(4)
+        val recent = local.recentIds.mapNotNull { NexusTool.fromId(it) }.take(6)
 
         val matchedTools = if (trimmed.isEmpty()) {
             NexusTool.entries
@@ -119,7 +120,8 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
             noteCount = local.notes.size,
             cachedWeather = cachedWeather.value,
             useCelsius = local.settings.useCelsius,
-            defaultCity = local.settings.defaultCity
+            defaultCity = local.settings.defaultCity,
+            dashboardOrder = local.settings.dashboardOrder
         )
     }.combine(cachedWeather) { state, weather ->
         state.copy(cachedWeather = weather)

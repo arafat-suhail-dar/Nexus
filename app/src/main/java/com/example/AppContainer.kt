@@ -30,8 +30,9 @@ class AppContainer(context: Context) {
     val calculatorRepository: CalculatorRepository by lazy { CalculatorRepository(database.calculationDao()) }
     val clockRepository: ClockRepository by lazy { ClockRepository(database.alarmDao()) }
     val chatRepository: ChatRepository by lazy { ChatRepository(database.chatMessageDao()) }
+    val ecosystemDao by lazy { database.ecosystemDao() }
     val toolUsageRepository: ToolUsageRepository by lazy {
-        ToolUsageRepository(database.toolUsageDao(), database.weatherCacheDao())
+        ToolUsageRepository(database.toolUsageDao(), database.weatherCacheDao(), database.ecosystemDao())
     }
 
     private val okHttpClient: OkHttpClient by lazy {
@@ -59,6 +60,7 @@ class AppContainer(context: Context) {
             context = appContext,
             weatherApiService = weatherApiService,
             weatherCacheDao = database.weatherCacheDao(),
+            weatherHistoryDao = database.ecosystemDao(),
             moshi = moshi
         )
     }
@@ -74,6 +76,18 @@ class AppContainer(context: Context) {
         clockRepository.clearAll()
         chatRepository.clearAll()
         toolUsageRepository.clearAll()
+        ecosystemDao.clearSubtasks()
+        ecosystemDao.clearHabits()
+        ecosystemDao.clearHabitLogs()
+        ecosystemDao.clearFocusSessions()
+        ecosystemDao.clearGoals()
+        ecosystemDao.clearJournalEntries()
+        ecosystemDao.clearFlashcards()
+        ecosystemDao.clearVocab()
+        ecosystemDao.clearChecklists()
+        ecosystemDao.clearCountdowns()
+        ecosystemDao.clearPrivateNotes()
+        ecosystemDao.clearWeatherHistory()
         preferences.resetDefaults()
     }
 }

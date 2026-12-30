@@ -93,22 +93,33 @@ class ChatRepository(private val chatMessageDao: ChatMessageDao) {
 
 class ToolUsageRepository(
     private val toolUsageDao: ToolUsageDao,
-    private val weatherCacheDao: WeatherCacheDao
+    private val weatherCacheDao: WeatherCacheDao,
+    private val ecosystemDao: com.example.data.local.EcosystemDao
 ) {
     val recentTools: Flow<List<ToolUsageEntity>> = toolUsageDao.observeRecentTools()
 
     suspend fun recordUsage(toolId: String) {
+        val now = System.currentTimeMillis()
         val existing = toolUsageDao.getUsage(toolId)
         val updated = ToolUsageEntity(
             toolId = toolId,
-            lastUsedAt = System.currentTimeMillis(),
+            lastUsedAt = now,
             useCount = (existing?.useCount ?: 0) + 1
         )
         toolUsageDao.upsertUsage(updated)
+        val dayKey = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date(now))
+        ecosystemDao.insertToolActivityLog(
+            com.example.data.local.ToolActivityLogEntity(
+                toolId = toolId,
+                dayKey = dayKey,
+                timestamp = now
+            )
+        )
     }
 
     suspend fun clearAll() {
         toolUsageDao.clearAll()
         weatherCacheDao.clearAll()
+        ecosystemDao.clearToolActivityLogs()
     }
 }

@@ -11,7 +11,8 @@ import retrofit2.http.Query
 data class WeatherApiForecastResponse(
     val location: WeatherApiLocation? = null,
     val current: WeatherApiCurrent? = null,
-    val forecast: WeatherApiForecast? = null
+    val forecast: WeatherApiForecast? = null,
+    val alerts: WeatherApiAlertsWrapper? = null
 )
 
 @JsonClass(generateAdapter = true)
@@ -29,7 +30,17 @@ data class WeatherApiCurrent(
     @Json(name = "feelslike_c") val feelsLikeC: Double? = null,
     val humidity: Int? = null,
     @Json(name = "wind_kph") val windKph: Double? = null,
+    @Json(name = "precip_mm") val precipMm: Double? = null,
+    val uv: Double? = null,
+    @Json(name = "air_quality") val airQuality: WeatherApiAirQuality? = null,
     val condition: WeatherApiCondition? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class WeatherApiAirQuality(
+    val pm2_5: Double? = null,
+    val pm10: Double? = null,
+    @Json(name = "us-epa-index") val usEpaIndex: Int? = null
 )
 
 @JsonClass(generateAdapter = true)
@@ -46,13 +57,46 @@ data class WeatherApiForecast(
 
 @JsonClass(generateAdapter = true)
 data class WeatherApiForecastDay(
-    val day: WeatherApiDay? = null
+    val date: String? = null,
+    val day: WeatherApiDay? = null,
+    val astro: WeatherApiAstro? = null,
+    val hour: List<WeatherApiHour>? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class WeatherApiAstro(
+    val sunrise: String? = null,
+    val sunset: String? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class WeatherApiHour(
+    val time: String? = null,
+    @Json(name = "temp_c") val tempC: Double? = null,
+    @Json(name = "chance_of_rain") val chanceOfRain: Int? = null,
+    val condition: WeatherApiCondition? = null
 )
 
 @JsonClass(generateAdapter = true)
 data class WeatherApiDay(
     @Json(name = "maxtemp_c") val maxTempC: Double? = null,
-    @Json(name = "mintemp_c") val minTempC: Double? = null
+    @Json(name = "mintemp_c") val minTempC: Double? = null,
+    @Json(name = "daily_chance_of_rain") val rainChance: Int? = null,
+    @Json(name = "totalprecip_mm") val totalPrecipMm: Double? = null,
+    val uv: Double? = null,
+    val condition: WeatherApiCondition? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class WeatherApiAlertsWrapper(
+    val alert: List<WeatherApiAlert>? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class WeatherApiAlert(
+    val headline: String? = null,
+    val event: String? = null,
+    val severity: String? = null
 )
 
 @JsonClass(generateAdapter = true)
@@ -71,8 +115,8 @@ interface WeatherApiService {
     suspend fun getForecast(
         @Query("key") apiKey: String,
         @Query("q") query: String,
-        @Query("days") days: Int = 1,
-        @Query("aqi") aqi: String = "no",
-        @Query("alerts") alerts: String = "no"
+        @Query("days") days: Int = 7,
+        @Query("aqi") aqi: String = "yes",
+        @Query("alerts") alerts: String = "yes"
     ): WeatherApiForecastResponse
 }

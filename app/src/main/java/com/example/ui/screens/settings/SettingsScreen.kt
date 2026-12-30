@@ -1,10 +1,13 @@
 package com.example.ui.screens.settings
 
 import android.Manifest
+import android.content.ClipData
+import android.content.Intent
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,23 +23,35 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.CloudQueue
+import androidx.compose.material.icons.outlined.DashboardCustomize
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.FileUpload
+import androidx.compose.material.icons.outlined.FormatSize
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Thermostat
+import androidx.compose.material.icons.outlined.Vibration
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
@@ -47,36 +62,42 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.material.icons.automirrored.outlined.Logout
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.layout.ContentScale
 import androidx.credentials.CredentialManager
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
-import com.example.auth.signOut
-import com.google.firebase.Firebase
-import com.google.firebase.FirebaseApp
-import com.google.firebase.auth.auth
 import com.example.BuildConfig
+import com.example.auth.signOut
+import com.example.data.local.AccentPalette
 import com.example.data.local.ThemeMode
 import com.example.notifications.NotificationHelper
 import com.example.ui.components.NexusCard
 import com.example.ui.components.NexusFilterPill
+import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
+import com.google.firebase.auth.auth
+import kotlinx.coroutines.launch
+import java.util.Locale
 
 @Composable
 fun SettingsScreen(viewModel: SettingsViewModel) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val statusMessage by viewModel.statusMessage.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
 
     var showNameDialog by remember { mutableStateOf(false) }
@@ -126,21 +147,20 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = "Preferences, notifications, privacy, and local storage.",
+                        text = "Personalization, dashboard layout, AI model, notifications & privacy.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
 
-            // Google Account
+            // Account
             item {
                 val user = if (FirebaseApp.getApps(context).isNotEmpty()) {
                     Firebase.auth.currentUser
                 } else {
                     null
                 }
-                val scope = rememberCoroutineScope()
                 val credentialManager = remember(context) { CredentialManager.create(context) }
 
                 SectionLabel("Account")
@@ -217,7 +237,7 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
 
             // Personalization & Appearance
             item {
-                SectionLabel("Appearance & Profile")
+                SectionLabel("Personalization & Appearance")
                 NexusCard(elevation = 1.dp) {
                     SettingsRow(
                         icon = Icons.Outlined.Person,
@@ -253,7 +273,91 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                                 )
                             }
                         }
+                        Spacer(Modifier.height(14.dp))
+                        Text(
+                            text = "Accent Colour",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            items(AccentPalette.entries) { palette ->
+                                val selected = settings.accentPalette == palette
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .clickable { viewModel.setAccentPalette(palette) }
+                                        .padding(4.dp)
+                                        .testTag("settings_accent_${palette.name.lowercase()}")
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(36.dp)
+                                            .clip(CircleShape)
+                                            .background(Color(palette.lightHex))
+                                            .then(
+                                                if (selected) {
+                                                    Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
+                                                } else {
+                                                    Modifier
+                                                }
+                                            )
+                                    )
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        text = palette.label,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
                     }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Outlined.FormatSize,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(Modifier.width(12.dp))
+                                Text(
+                                    text = "Font Size",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                            Text(
+                                text = String.format(Locale.US, "%.2fx", settings.fontScale),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        Slider(
+                            value = settings.fontScale,
+                            onValueChange = { viewModel.setFontScale(it) },
+                            valueRange = 0.85f..1.30f,
+                            steps = 8,
+                            modifier = Modifier.testTag("settings_font_slider")
+                        )
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    SettingsSwitchRow(
+                        icon = Icons.Outlined.Vibration,
+                        title = "Haptic Feedback",
+                        subtitle = "Subtle touch vibration on key controls",
+                        checked = settings.hapticsEnabled,
+                        onCheckedChange = viewModel::setHapticsEnabled,
+                        testTag = "settings_haptics_switch"
+                    )
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     Row(
                         modifier = Modifier
@@ -298,9 +402,57 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                 }
             }
 
-            // Notifications
+            // Dashboard Card Reordering
             item {
-                SectionLabel("Notifications")
+                SectionLabel("Dashboard Layout")
+                NexusCard(elevation = 1.dp) {
+                    Column(modifier = Modifier.padding(vertical = 8.dp)) {
+                        settings.dashboardOrder.forEachIndexed { idx, key ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.DashboardCustomize,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(Modifier.width(12.dp))
+                                Text(
+                                    text = dashboardSectionLabel(key),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                IconButton(
+                                    onClick = { viewModel.moveDashboardSection(key, -1) },
+                                    enabled = idx > 0,
+                                    modifier = Modifier.testTag("dash_up_$key")
+                                ) {
+                                    Icon(Icons.Rounded.ArrowUpward, contentDescription = "Move up")
+                                }
+                                IconButton(
+                                    onClick = { viewModel.moveDashboardSection(key, 1) },
+                                    enabled = idx < settings.dashboardOrder.lastIndex,
+                                    modifier = Modifier.testTag("dash_down_$key")
+                                ) {
+                                    Icon(Icons.Rounded.ArrowDownward, contentDescription = "Move down")
+                                }
+                            }
+                            if (idx < settings.dashboardOrder.lastIndex) {
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Notifications & Sync
+            item {
+                SectionLabel("Notifications & Sync")
                 NexusCard(elevation = 1.dp) {
                     SettingsSwitchRow(
                         icon = Icons.Outlined.Notifications,
@@ -330,13 +482,51 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                         },
                         testTag = "settings_alarm_notif_switch"
                     )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    SettingsSwitchRow(
+                        icon = Icons.Outlined.CloudQueue,
+                        title = "Auto-refresh Weather",
+                        subtitle = "Fetch latest forecast when Weather opens",
+                        checked = settings.autoSyncWeather,
+                        onCheckedChange = viewModel::setAutoSyncWeather,
+                        testTag = "settings_auto_sync_weather"
+                    )
                 }
             }
 
-            // Connected Services
+            // Connected Services & AI Model
             item {
-                SectionLabel("Services")
+                SectionLabel("AI & Services")
                 NexusCard(elevation = 1.dp) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(
+                            text = "Default AI Studio Model",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "Secured via Firebase AI Logic & App Check (no API key embedded).",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            NexusFilterPill(
+                                label = "Flash-Lite (Fast)",
+                                selected = settings.aiDefaultModel == "gemini-3.5-flash-lite",
+                                onClick = { viewModel.setAiDefaultModel("gemini-3.5-flash-lite") },
+                                testTag = "settings_ai_flash_lite"
+                            )
+                            NexusFilterPill(
+                                label = "Hydrogen (Deep)",
+                                selected = settings.aiDefaultModel == "gemini-4-hydrogen",
+                                onClick = { viewModel.setAiDefaultModel("gemini-4-hydrogen") },
+                                testTag = "settings_ai_hydrogen"
+                            )
+                        }
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     SettingsRow(
                         icon = Icons.Outlined.CloudQueue,
                         title = "Weather Provider",
@@ -347,13 +537,6 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                         },
                         onClick = null
                     )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    SettingsRow(
-                        icon = Icons.Outlined.CloudQueue,
-                        title = "AI Assistant Engine",
-                        subtitle = "Firebase AI Logic · App Check secured",
-                        onClick = null
-                    )
                 }
             }
 
@@ -362,9 +545,33 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                 SectionLabel("Privacy & Data")
                 NexusCard(elevation = 1.dp) {
                     SettingsRow(
+                        icon = Icons.Outlined.FileUpload,
+                        title = "Export Settings JSON",
+                        subtitle = "Copy or share preferences (excludes PIN hash)",
+                        onClick = {
+                            val json = viewModel.exportSettingsJsonString()
+                            scope.launch {
+                                clipboard.setClipEntry(
+                                    ClipEntry(ClipData.newPlainText("NEXUS Settings JSON", json))
+                                )
+                            }
+                            val share = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_SUBJECT, "NEXUS Settings Backup")
+                                putExtra(Intent.EXTRA_TEXT, json)
+                            }
+                            runCatching {
+                                context.startActivity(Intent.createChooser(share, "Export Settings"))
+                            }
+                            viewModel.notifyMessage("Settings JSON copied & opened for sharing.")
+                        },
+                        testTag = "settings_export_row"
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    SettingsRow(
                         icon = Icons.Outlined.Security,
                         title = "Privacy & Offline Storage",
-                        subtitle = "How NEXUS handles your data",
+                        subtitle = "How NEXUS protects your local data",
                         onClick = { showPrivacyDialog = true },
                         testTag = "settings_privacy_row"
                     )
@@ -372,7 +579,7 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                     SettingsRow(
                         icon = Icons.Outlined.DeleteOutline,
                         title = "Clear Local Data",
-                        subtitle = "Remove all notes, tasks, alarms, history, and chats",
+                        subtitle = "Remove all notes, tasks, habits, alarms, and chats",
                         titleColor = MaterialTheme.colorScheme.error,
                         onClick = { showClearDialog = true },
                         testTag = "settings_clear_data_row"
@@ -440,7 +647,7 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
             onDismissRequest = { showClearDialog = false },
             title = { Text("Clear all local data?") },
             text = {
-                Text("This permanently deletes all saved notes, tasks, alarms, calculation history, cached weather, AI chat history, and resets preferences on this device.")
+                Text("This permanently deletes all saved notes, tasks, subtasks, habits, goals, journal entries, flashcards, checklists, encrypted notes, alarms, history, and preferences on this device.")
             },
             confirmButton = {
                 Button(
@@ -463,7 +670,7 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
             onDismissRequest = { showPrivacyDialog = false },
             title = { Text("Privacy & Offline-First") },
             text = {
-                Text("NEXUS stores your notes, tasks, calculations, alarms, and chat history locally on your device using Room and DataStore. You can sign in with Google or continue as a guest for profile personalization. Location permission is optional and used only to fetch local Weather forecasts. Only Weather and AI Assistant connect online when you use them, and Weather caches the last forecast for offline viewing. No Gemini API key is embedded in the app.")
+                Text("NEXUS stores your data locally using Room and DataStore. Private Notes are encrypted via Android Keystore AES-256-GCM, and App Lock PINs are stored only as salted SHA-256 hashes. Files use Android's Scoped Storage picker. Only Weather, AI Studio, and optional Internet/Dictionary tools connect online when used.")
             },
             confirmButton = {
                 TextButton(onClick = { showPrivacyDialog = false }) { Text("Got it") }
@@ -476,13 +683,23 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
             onDismissRequest = { showAboutDialog = false },
             title = { Text("NEXUS") },
             text = {
-                Text("Version ${BuildConfig.VERSION_NAME}\nPackage: ${BuildConfig.APPLICATION_ID}\n\nA minimalist all-in-one utility platform built with Kotlin, Jetpack Compose, Material 3, Room, DataStore, Retrofit, WorkManager, and Firebase AI Logic.")
+                Text("Version ${BuildConfig.VERSION_NAME}\nPackage: ${BuildConfig.APPLICATION_ID}\n\nAll-in-one Android utility ecosystem built with Kotlin, Jetpack Compose, Material 3, Room, DataStore, Retrofit, ZXing, WorkManager, and Firebase AI Logic.")
             },
             confirmButton = {
                 TextButton(onClick = { showAboutDialog = false }) { Text("Close") }
             }
         )
     }
+}
+
+private fun dashboardSectionLabel(key: String): String = when (key) {
+    "stats" -> "Quick Summary Stats"
+    "weather" -> "Weather Glance"
+    "favorites" -> "Favourite Tools Grid"
+    "recent" -> "Recently Used Strip"
+    "ai" -> "AI Studio Banner"
+    "discover" -> "Feature Discovery & Help"
+    else -> key.replaceFirstChar { it.uppercase() }
 }
 
 @Composable
@@ -501,7 +718,7 @@ private fun SettingsRow(
     title: String,
     subtitle: String,
     onClick: (() -> Unit)?,
-    titleColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurface,
+    titleColor: Color = MaterialTheme.colorScheme.onSurface,
     testTag: String? = null
 ) {
     Row(

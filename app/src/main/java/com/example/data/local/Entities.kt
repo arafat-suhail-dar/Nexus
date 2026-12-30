@@ -10,7 +10,8 @@ data class NoteEntity(
     val content: String,
     val isPinned: Boolean = false,
     val updatedAt: Long = System.currentTimeMillis(),
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val category: String = "General"
 )
 
 @Entity(tableName = "tasks")
@@ -23,7 +24,10 @@ data class TaskEntity(
     val deadlineMillis: Long? = null,
     val reminderEnabled: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
-    val updatedAt: Long = System.currentTimeMillis()
+    val updatedAt: Long = System.currentTimeMillis(),
+    val category: String = "Personal",
+    val repeatRule: String = "None", // None, Daily, Weekly, Monthly
+    val completedAt: Long? = null
 )
 
 @Entity(tableName = "calculations")

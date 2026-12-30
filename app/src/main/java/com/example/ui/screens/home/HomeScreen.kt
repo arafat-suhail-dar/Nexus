@@ -1,7 +1,7 @@
 package com.example.ui.screens.home
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,28 +22,38 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.WbSunny
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.core.NetworkUtils
 import com.example.core.NexusTool
 import com.example.core.TimeFormatters
 import com.example.ui.components.NexusCard
@@ -53,10 +63,12 @@ import com.example.ui.components.NexusSectionHeader
 import com.example.ui.components.NexusToolBadge
 import com.example.ui.theme.JetBrainsMono
 import com.example.ui.theme.NexusAmber
+import com.example.ui.theme.NexusAmberLight
 import com.example.ui.theme.NexusCobalt
 import com.example.ui.theme.NexusEmerald
 import kotlin.math.roundToInt
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     viewModel: HomeViewModel,
@@ -65,6 +77,9 @@ fun HomeScreen(
     onOpenAllTools: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val isOnline = remember(context) { NetworkUtils.isNetworkAvailable(context) }
+    var showQuickActions by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         viewModel.refreshCachedWeather()
@@ -106,51 +121,94 @@ fun HomeScreen(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surface,
-                        border = androidx.compose.foundation.BorderStroke(
-                            1.dp,
-                            MaterialTheme.colorScheme.outlineVariant
-                        ),
-                        shadowElevation = 1.dp
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))
+                        ) {
+                            IconButton(
+                                onClick = { showQuickActions = true },
+                                modifier = Modifier.testTag("home_quick_actions_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Bolt,
+                                    contentDescription = "Quick actions",
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            shadowElevation = 1.dp
+                        ) {
+                            IconButton(
+                                onClick = onOpenSettings,
+                                modifier = Modifier.testTag("home_settings_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Settings,
+                                    contentDescription = "Open settings",
+                                    tint = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Offline indicator banner
+            if (!isOnline) {
+                item {
+                    NexusCard(
+                        containerColor = NexusAmberLight,
+                        borderColor = NexusAmber.copy(alpha = 0.25f),
+                        elevation = 0.dp
                     ) {
-                        IconButton(
-                            onClick = onOpenSettings,
-                            modifier = Modifier.testTag("home_settings_button")
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
-                                imageVector = Icons.Outlined.Settings,
-                                contentDescription = "Open settings",
-                                tint = MaterialTheme.colorScheme.onSurface
+                                imageVector = Icons.Outlined.CloudOff,
+                                contentDescription = "Offline mode",
+                                tint = NexusAmber,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                text = "Offline mode — local tools, notes, files, calculators & stats remain available.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = NexusAmber
                             )
                         }
                     }
                 }
             }
 
-            // Search bar
+            // Global command search bar
             item {
                 NexusSearchBar(
                     query = state.searchQuery,
                     onQueryChange = viewModel::updateSearchQuery,
-                    placeholder = "Search tools, notes, or tasks...",
+                    placeholder = "Command search: tools, notes, tasks...",
                     testTag = "home_search_input"
                 )
             }
 
             if (state.searchQuery.isNotBlank()) {
-                // Live Search Results Mode
-                item {
-                    NexusSectionHeader(title = "Search Results")
-                }
+                item { NexusSectionHeader(title = "Search Results") }
 
                 if (state.matchedTools.isEmpty() && state.matchedNotes.isEmpty() && state.matchedTasks.isEmpty()) {
                     item {
                         NexusEmptyState(
                             icon = Icons.Rounded.CheckCircleOutline,
                             title = "No matches found",
-                            message = "Try searching for calculator, weather, notes, or a task title."
+                            message = "Try searching for productivity, files, QR, PDF, weather, or a task title."
                         )
                     }
                 }
@@ -163,7 +221,9 @@ fun HomeScreen(
                                 onOpenTool(tool)
                             },
                             elevation = 0.5.dp,
-                            modifier = Modifier.fillMaxWidth().testTag("search_tool_${tool.id}")
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("search_tool_${tool.id}")
                         ) {
                             Row(
                                 modifier = Modifier
@@ -214,7 +274,9 @@ fun HomeScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(14.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(14.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
@@ -265,7 +327,9 @@ fun HomeScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(14.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(14.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
@@ -288,221 +352,335 @@ fun HomeScreen(
                     }
                 }
             } else {
-                // Quick-Access Summary Cards
-                item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        QuickStatCard(
-                            label = "Pending Tasks",
-                            value = state.pendingTaskCount.toString(),
-                            subtitle = if (state.pendingTaskCount == 0) "All clear" else "Tap to manage",
-                            accentColor = NexusEmerald,
-                            onClick = {
-                                viewModel.recordToolOpen(NexusTool.TASKS.id)
-                                onOpenTool(NexusTool.TASKS)
-                            },
-                            modifier = Modifier.weight(1f).testTag("home_stat_tasks")
-                        )
-                        QuickStatCard(
-                            label = "Saved Notes",
-                            value = state.noteCount.toString(),
-                            subtitle = "Offline ready",
-                            accentColor = NexusCobalt,
-                            onClick = {
-                                viewModel.recordToolOpen(NexusTool.NOTES.id)
-                                onOpenTool(NexusTool.NOTES)
-                            },
-                            modifier = Modifier.weight(1f).testTag("home_stat_notes")
-                        )
-                    }
-                }
-
-                // Weather Glance Card
-                item {
-                    val weather = state.cachedWeather
-                    val tempText = if (weather != null) {
-                        val value = if (state.useCelsius) weather.tempCelsius else weather.tempCelsius * 9.0 / 5.0 + 32.0
-                        val unit = if (state.useCelsius) "°C" else "°F"
-                        "${value.roundToInt()}$unit"
-                    } else {
-                        "—"
-                    }
-                    NexusCard(
-                        onClick = {
-                            viewModel.recordToolOpen(NexusTool.WEATHER.id)
-                            onOpenTool(NexusTool.WEATHER)
-                        },
-                        elevation = 1.dp,
-                        modifier = Modifier.fillMaxWidth().testTag("home_weather_card")
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(46.dp)
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(Color(0xFFFEF5E7)),
-                                contentAlignment = Alignment.Center
+                // User-ordered customizable dashboard sections
+                state.dashboardOrder.forEach { sectionKey ->
+                    when (sectionKey) {
+                        "stats" -> item(key = "sec_stats") {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.WbSunny,
-                                    contentDescription = "Weather",
-                                    tint = NexusAmber,
-                                    modifier = Modifier.size(24.dp)
+                                QuickStatCard(
+                                    label = "Pending Tasks",
+                                    value = state.pendingTaskCount.toString(),
+                                    subtitle = if (state.pendingTaskCount == 0) "All clear" else "Tap to manage",
+                                    accentColor = NexusEmerald,
+                                    onClick = {
+                                        viewModel.recordToolOpen(NexusTool.TASKS.id)
+                                        onOpenTool(NexusTool.TASKS)
+                                    },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("home_stat_tasks")
+                                )
+                                QuickStatCard(
+                                    label = "Saved Notes",
+                                    value = state.noteCount.toString(),
+                                    subtitle = "Offline ready",
+                                    accentColor = NexusCobalt,
+                                    onClick = {
+                                        viewModel.recordToolOpen(NexusTool.NOTES.id)
+                                        onOpenTool(NexusTool.NOTES)
+                                    },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("home_stat_notes")
                                 )
                             }
-                            Spacer(Modifier.width(14.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = weather?.cityName ?: state.defaultCity,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = weather?.condition ?: "Tap to load live forecast",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Text(
-                                text = tempText,
-                                style = MaterialTheme.typography.headlineMedium.copy(
-                                    fontFamily = JetBrainsMono,
-                                    fontWeight = FontWeight.SemiBold
-                                ),
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
                         }
-                    }
-                }
 
-                // Favorites Section
-                if (state.favoriteTools.isNotEmpty()) {
-                    item {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            NexusSectionHeader(
-                                title = "Favourites",
-                                actionLabel = "All tools",
-                                onActionClick = onOpenAllTools
-                            )
-                            val rows = state.favoriteTools.chunked(2)
-                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                rows.forEach { rowTools ->
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        "weather" -> item(key = "sec_weather") {
+                            val weather = state.cachedWeather
+                            val tempText = if (weather != null) {
+                                val value = if (state.useCelsius) weather.tempCelsius else weather.tempCelsius * 9.0 / 5.0 + 32.0
+                                val unit = if (state.useCelsius) "°C" else "°F"
+                                "${value.roundToInt()}$unit"
+                            } else {
+                                "—"
+                            }
+                            NexusCard(
+                                onClick = {
+                                    viewModel.recordToolOpen(NexusTool.WEATHER.id)
+                                    onOpenTool(NexusTool.WEATHER)
+                                },
+                                elevation = 1.dp,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("home_weather_card")
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(16.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(46.dp)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(NexusAmberLight),
+                                        contentAlignment = Alignment.Center
                                     ) {
-                                        rowTools.forEach { tool ->
-                                            FavoriteToolTile(
-                                                tool = tool,
+                                        Icon(
+                                            imageVector = Icons.Rounded.WbSunny,
+                                            contentDescription = "Weather",
+                                            tint = NexusAmber,
+                                            modifier = Modifier.size(24.dp)
+                                        )
+                                    }
+                                    Spacer(Modifier.width(14.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = weather?.cityName ?: state.defaultCity,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = weather?.condition ?: "Tap for 7-day forecast & AQI",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Text(
+                                        text = tempText,
+                                        style = MaterialTheme.typography.headlineMedium.copy(
+                                            fontFamily = JetBrainsMono,
+                                            fontWeight = FontWeight.SemiBold
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+                        }
+
+                        "favorites" -> if (state.favoriteTools.isNotEmpty()) {
+                            item(key = "sec_favorites") {
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    NexusSectionHeader(
+                                        title = "Favourites",
+                                        actionLabel = "All tools",
+                                        onActionClick = onOpenAllTools
+                                    )
+                                    val rows = state.favoriteTools.chunked(2)
+                                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        rows.forEach { rowTools ->
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                            ) {
+                                                rowTools.forEach { tool ->
+                                                    FavoriteToolTile(
+                                                        tool = tool,
+                                                        onClick = {
+                                                            viewModel.recordToolOpen(tool.id)
+                                                            onOpenTool(tool)
+                                                        },
+                                                        modifier = Modifier.weight(1f)
+                                                    )
+                                                }
+                                                if (rowTools.size == 1) {
+                                                    Spacer(Modifier.weight(1f))
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        "recent" -> if (state.recentTools.isNotEmpty()) {
+                            item(key = "sec_recent") {
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    NexusSectionHeader(title = "Recently Used")
+                                    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        items(state.recentTools, key = { "recent_${it.id}" }) { tool ->
+                                            NexusCard(
                                                 onClick = {
                                                     viewModel.recordToolOpen(tool.id)
                                                     onOpenTool(tool)
                                                 },
-                                                modifier = Modifier.weight(1f)
-                                            )
-                                        }
-                                        if (rowTools.size == 1) {
-                                            Spacer(Modifier.weight(1f))
+                                                elevation = 0.5.dp,
+                                                modifier = Modifier.width(148.dp)
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.padding(12.dp),
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    NexusToolBadge(tool = tool, size = 34.dp, iconSize = 18.dp)
+                                                    Spacer(Modifier.width(10.dp))
+                                                    Text(
+                                                        text = tool.title,
+                                                        style = MaterialTheme.typography.titleSmall,
+                                                        color = MaterialTheme.colorScheme.onSurface,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
                                 }
                             }
                         }
-                    }
-                }
 
-                // Recently Used Tools
-                if (state.recentTools.isNotEmpty()) {
-                    item {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            NexusSectionHeader(title = "Recently Used")
-                            LazyRow(
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        "ai" -> item(key = "sec_ai") {
+                            NexusCard(
+                                onClick = {
+                                    viewModel.recordToolOpen(NexusTool.AI_ASSISTANT.id)
+                                    onOpenTool(NexusTool.AI_ASSISTANT)
+                                },
+                                containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                                borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
+                                elevation = 0.dp,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("home_ai_card")
                             ) {
-                                items(state.recentTools, key = { "recent_${it.id}" }) { tool ->
-                                    NexusCard(
-                                        onClick = {
-                                            viewModel.recordToolOpen(tool.id)
-                                            onOpenTool(tool)
-                                        },
-                                        elevation = 0.5.dp,
-                                        modifier = Modifier.width(140.dp)
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(12.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            NexusToolBadge(tool = tool, size = 34.dp, iconSize = 18.dp)
-                                            Spacer(Modifier.width(10.dp))
-                                            Text(
-                                                text = tool.title,
-                                                style = MaterialTheme.typography.titleSmall,
-                                                color = MaterialTheme.colorScheme.onSurface,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(16.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    NexusToolBadge(
+                                        tool = NexusTool.AI_ASSISTANT,
+                                        size = 44.dp,
+                                        iconSize = 22.dp
+                                    )
+                                    Spacer(Modifier.width(14.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "NEXUS AI Studio",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = "Chat, summarize, grammar, code & translate",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
                                     }
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                        contentDescription = "Open AI Studio",
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
                                 }
                             }
                         }
-                    }
-                }
 
-                // AI Quick Launch Banner (Minimalist)
-                item {
-                    NexusCard(
-                        onClick = {
-                            viewModel.recordToolOpen(NexusTool.AI_ASSISTANT.id)
-                            onOpenTool(NexusTool.AI_ASSISTANT)
-                        },
-                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
-                        borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
-                        elevation = 0.dp,
-                        modifier = Modifier.fillMaxWidth().testTag("home_ai_card")
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            NexusToolBadge(
-                                tool = NexusTool.AI_ASSISTANT,
-                                size = 44.dp,
-                                iconSize = 22.dp
-                            )
-                            Spacer(Modifier.width(14.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "NEXUS AI Assistant",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = "Draft notes, summarize, or solve problems",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                        "discover" -> item(key = "sec_discover") {
+                            NexusCard(
+                                onClick = {
+                                    viewModel.recordToolOpen(NexusTool.HELP_CENTER.id)
+                                    onOpenTool(NexusTool.HELP_CENTER)
+                                },
+                                elevation = 0.5.dp,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("home_discover_card")
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(16.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    NexusToolBadge(
+                                        tool = NexusTool.HELP_CENTER,
+                                        size = 42.dp,
+                                        iconSize = 20.dp
+                                    )
+                                    Spacer(Modifier.width(14.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "Discover All ${NexusTool.entries.size} Modules",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = "Help centre, offline tips, widgets & privacy guide",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                        contentDescription = "Open Help & Discover",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                                contentDescription = "Open AI Assistant",
-                                tint = MaterialTheme.colorScheme.primary
-                            )
                         }
                     }
                 }
             }
 
             item { Spacer(Modifier.height(12.dp)) }
+        }
+    }
+
+    if (showQuickActions) {
+        val quickTools = listOf(
+            NexusTool.NOTES,
+            NexusTool.TASKS,
+            NexusTool.PRODUCTIVITY,
+            NexusTool.ADV_CALCULATORS,
+            NexusTool.FILE_MANAGER,
+            NexusTool.INTERNET_TOOLS,
+            NexusTool.SECURITY,
+            NexusTool.ANALYTICS
+        )
+        ModalBottomSheet(
+            onDismissRequest = { showQuickActions = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = "Quick Actions",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                quickTools.chunked(2).forEach { pair ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        pair.forEach { tool ->
+                            NexusCard(
+                                onClick = {
+                                    showQuickActions = false
+                                    viewModel.recordToolOpen(tool.id)
+                                    onOpenTool(tool)
+                                },
+                                elevation = 0.5.dp,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    NexusToolBadge(tool = tool, size = 34.dp, iconSize = 18.dp)
+                                    Spacer(Modifier.width(10.dp))
+                                    Text(
+                                        text = tool.title,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

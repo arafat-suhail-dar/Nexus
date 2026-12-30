@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.AppContainer
 import com.example.core.LocationHelper
+import com.example.data.local.WeatherHistoryEntity
 import com.example.data.remote.WeatherFetchResult
 import com.example.data.remote.WeatherSnapshot
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -36,6 +37,9 @@ class WeatherViewModel(private val container: AppContainer) : ViewModel() {
 
     private val _locationStatus = MutableStateFlow<String?>(null)
     val locationStatus: StateFlow<String?> = _locationStatus.asStateFlow()
+
+    val weatherHistory: StateFlow<List<WeatherHistoryEntity>> = container.weatherRepository.observeHistory()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val useCelsius: StateFlow<Boolean> = container.preferences.settingsFlow
         .map { it.useCelsius }

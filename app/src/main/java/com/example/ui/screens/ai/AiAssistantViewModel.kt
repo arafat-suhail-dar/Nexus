@@ -31,13 +31,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 
 private const val TAG = "AiAssistantVM"
-private const val PRIMARY_TIMEOUT_MS = 15_000L
-private const val FALLBACK_TIMEOUT_MS = 25_000L
+private const val PRIMARY_TIMEOUT_MS = 20_000L
+private const val FALLBACK_TIMEOUT_MS = 30_000L
 
 private val TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:429|503|504)\\b")
 private val NON_TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:400|401|403)\\b")
@@ -52,6 +53,24 @@ private val TRANSIENT_SERVER_ERROR_PHRASES = listOf(
     "too many requests",
     "deadline exceeded"
 )
+
+enum class AiStudioMode(
+    val label: String,
+    val placeholder: String,
+    val promptPrefix: String
+) {
+    CHAT("Chat", "Ask NEXUS AI...", ""),
+    SUMMARIZE("Summarize", "Paste text to summarize...", "Summarize the following text clearly into concise bullet points highlighting the key takeaways:\n\n"),
+    GRAMMAR("Grammar", "Paste text to proofread...", "Correct grammar, spelling, and clarity in the text below. First give the improved text, then briefly list the key fixes:\n\n"),
+    WRITE("Write", "Describe what to draft...", "Write a polished, well-structured draft for the following request:\n\n"),
+    EXPLAIN("Explain", "Concept or topic to explain...", "Explain the following topic clearly using simple language, one analogy, and a concise summary:\n\n"),
+    STUDY("Study", "Topic or question to study...", "Act as a helpful tutor. Explain this concept clearly and end with 3 quick practice questions:\n\n"),
+    CODE_EXPLAIN("Code Explain", "Paste code to explain...", "Explain what the following code does step by step, note any edge cases or bugs, and summarize its time complexity if relevant:\n\n"),
+    CODE_FORMAT("Code Format", "Paste code to format/refactor...", "Format, clean up, and improve readability of the following code. Return the formatted code and briefly mention improvements:\n\n"),
+    TRANSLATE("Translate", "Text to translate...", "Translate the following text accurately while preserving tone and meaning"),
+    NOTE_SUMMARY("Note Summary", "Paste a long note...", "Turn this note into a structured summary with a 1-line TL;DR, key points, and action items:\n\n"),
+    TASK_IDEAS("Task Ideas", "Describe your goal or project...", "Break down this goal into 5–8 concrete, prioritized, actionable tasks with estimated durations:\n\n")
+}
 
 sealed interface AiRequestState {
     data object Idle : AiRequestState
@@ -72,6 +91,16 @@ class AiAssistantViewModel(
     val messages: StateFlow<List<ChatMessageEntity>> = container.chatRepository.messages
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    val defaultModelId: StateFlow<String> = container.preferences.settingsFlow
+        .map { it.aiDefaultModel }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "gemini-3.5-flash-lite")
+
+    private val _selectedMode = MutableStateFlow(AiStudioMode.CHAT)
+    val selectedMode: StateFlow<AiStudioMode> = _selectedMode.asStateFlow()
+
+    private val _translateLanguage = MutableStateFlow("Spanish")
+    val translateLanguage: StateFlow<String> = _translateLanguage.asStateFlow()
+
     private val _requestState = MutableStateFlow<AiRequestState>(AiRequestState.Idle)
     val requestState: StateFlow<AiRequestState> = _requestState.asStateFlow()
 
@@ -82,9 +111,9 @@ class AiAssistantViewModel(
 
     private val systemPrompt = content {
         text(
-            "You are NEXUS Assistant, a fast, concise, and helpful everyday utility assistant " +
-                "inside the NEXUS Android app. Answer directly with short paragraphs and bullet " +
-                "lists when helpful. Keep formatting clean."
+            "You are NEXUS AI Studio, a fast, concise, and versatile assistant inside the " +
+                "NEXUS Android utility ecosystem. Answer directly with clean formatting, short " +
+                "paragraphs, and bullet lists when helpful."
         )
     }
 
@@ -99,13 +128,11 @@ class AiAssistantViewModel(
             systemInstruction = systemPrompt
         )
 
-    // Use ultra-fast gemini-3.5-flash-lite with MINIMAL thinking for low-latency chat UX.
-    private val primaryModel by lazy {
+    private val flashLiteModel by lazy {
         createModel(modelName = "gemini-3.5-flash-lite", level = ThinkingLevel.MINIMAL)
     }
 
-    // Automatic fallback to gemini-4-hydrogen with LOW thinking on transient errors or timeouts.
-    private val fallbackModel by lazy {
+    private val hydrogenModel by lazy {
         createModel(modelName = "gemini-4-hydrogen", level = ThinkingLevel.LOW)
     }
 
@@ -123,18 +150,29 @@ class AiAssistantViewModel(
     }
 
     private suspend fun <T> runWithFallback(block: suspend (GenerativeModel) -> T): T {
+        val preferHydrogen = defaultModelId.value == "gemini-4-hydrogen"
+        val primary = if (preferHydrogen) hydrogenModel else flashLiteModel
+        val fallback = if (preferHydrogen) flashLiteModel else hydrogenModel
         try {
-            return withTimeout(PRIMARY_TIMEOUT_MS) { block(primaryModel) }
+            return withTimeout(PRIMARY_TIMEOUT_MS) { block(primary) }
         } catch (e: TimeoutCancellationException) {
             currentCoroutineContext().ensureActive()
-            Log.w(TAG, "Fast model timed out after ${PRIMARY_TIMEOUT_MS}ms; falling back", e)
+            Log.w(TAG, "Primary model timed out after ${PRIMARY_TIMEOUT_MS}ms; falling back", e)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             if (!isTransientAiFailure(e)) throw e
-            Log.w(TAG, "Fast model hit transient error; falling back", e)
+            Log.w(TAG, "Primary model hit transient error; falling back", e)
         }
-        return withTimeout(FALLBACK_TIMEOUT_MS) { block(fallbackModel) }
+        return withTimeout(FALLBACK_TIMEOUT_MS) { block(fallback) }
+    }
+
+    fun selectMode(mode: AiStudioMode) {
+        _selectedMode.value = mode
+    }
+
+    fun setTranslateLanguage(lang: String) {
+        _translateLanguage.value = lang
     }
 
     fun updateDraft(text: String) {
@@ -154,11 +192,27 @@ class AiAssistantViewModel(
         _requestState.value = AiRequestState.Idle
     }
 
+    private fun buildFormattedPrompt(rawText: String, mode: AiStudioMode): String {
+        return when (mode) {
+            AiStudioMode.CHAT -> rawText
+            AiStudioMode.TRANSLATE -> "${mode.promptPrefix} into ${_translateLanguage.value}:\n\n$rawText"
+            else -> "${mode.promptPrefix}$rawText"
+        }
+    }
+
     fun sendPrompt(overridePrompt: String? = null, isRetry: Boolean = false) {
-        val text = (overridePrompt ?: _draft.value).trim()
-        if (text.isEmpty() || _requestState.value is AiRequestState.Loading || _requestState.value is AiRequestState.Streaming) {
+        val rawText = (overridePrompt ?: _draft.value).trim()
+        if (rawText.isEmpty() || _requestState.value is AiRequestState.Loading || _requestState.value is AiRequestState.Streaming) {
             return
         }
+        val mode = _selectedMode.value
+        val displayText = if (isRetry || mode == AiStudioMode.CHAT || overridePrompt != null) {
+            rawText
+        } else {
+            "[${mode.label}] $rawText"
+        }
+        val promptForModel = if (isRetry) rawText else buildFormattedPrompt(rawText, mode)
+
         if (overridePrompt == null) {
             _draft.value = ""
         }
@@ -166,22 +220,21 @@ class AiAssistantViewModel(
         if (FirebaseApp.getApps(getApplication()).isEmpty()) {
             _requestState.value = AiRequestState.Error(
                 message = "Firebase is not configured in this build (google-services.json missing). Add GOOGLE_SERVICES_JSON to your build secrets.",
-                lastPrompt = text
+                lastPrompt = displayText
             )
             return
         }
 
         if (!NetworkUtils.isNetworkAvailable(getApplication())) {
             _requestState.value = AiRequestState.Error(
-                message = "You appear to be offline. Connect to the internet to chat with NEXUS AI.",
-                lastPrompt = text
+                message = "You appear to be offline. Connect to the internet to use NEXUS AI Studio.",
+                lastPrompt = displayText
             )
             return
         }
 
-        // Keep history concise for fast responses, and avoid duplicating the trailing user turn on retry.
         val rawHistory = messages.value.filter { !it.isError }
-        val trimmedHistory = if (isRetry && rawHistory.lastOrNull()?.role == "user" && rawHistory.lastOrNull()?.content == text) {
+        val trimmedHistory = if (isRetry && rawHistory.lastOrNull()?.role == "user" && rawHistory.lastOrNull()?.content == displayText) {
             rawHistory.dropLast(1)
         } else {
             rawHistory
@@ -196,7 +249,7 @@ class AiAssistantViewModel(
 
         activeJob = viewModelScope.launch {
             if (!isRetry) {
-                container.chatRepository.addMessage(role = "user", content = text)
+                container.chatRepository.addMessage(role = "user", content = displayText)
             }
             _requestState.value = AiRequestState.Loading
 
@@ -204,7 +257,7 @@ class AiAssistantViewModel(
                 val reply = runWithFallback { model ->
                     val chat = model.startChat(history = historySnapshot)
                     val buffer = StringBuilder()
-                    chat.sendMessageStream(text).collect { chunk ->
+                    chat.sendMessageStream(promptForModel).collect { chunk ->
                         val delta = chunk.text
                         if (!delta.isNullOrEmpty()) {
                             buffer.append(delta)
@@ -220,14 +273,14 @@ class AiAssistantViewModel(
                 } else {
                     _requestState.value = AiRequestState.Error(
                         message = "The AI returned an empty response. Please try again.",
-                        lastPrompt = text
+                        lastPrompt = displayText
                     )
                 }
             } catch (e: TimeoutCancellationException) {
                 Log.e(TAG, "AI request timed out after fallback", e)
                 _requestState.value = AiRequestState.Error(
                     message = "Request timed out. Please check your connection and try again.",
-                    lastPrompt = text
+                    lastPrompt = displayText
                 )
             } catch (e: CancellationException) {
                 throw e
@@ -247,7 +300,7 @@ class AiAssistantViewModel(
                 }
                 _requestState.value = AiRequestState.Error(
                     message = friendlyMessage,
-                    lastPrompt = text,
+                    lastPrompt = displayText,
                     appCheckDebugToken = debugToken
                 )
             } finally {

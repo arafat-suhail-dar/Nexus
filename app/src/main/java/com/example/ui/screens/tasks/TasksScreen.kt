@@ -106,8 +106,21 @@ fun TasksScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 item {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TaskFilter.entries.forEach { f ->
+                    androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(TaskViewMode.entries) { m ->
+                            NexusFilterPill(
+                                label = m.label,
+                                selected = state.viewMode == m,
+                                onClick = { viewModel.setViewMode(m) },
+                                testTag = "tasks_mode_${m.name.lowercase()}"
+                            )
+                        }
+                    }
+                }
+
+                item {
+                    androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(TaskFilter.entries) { f ->
                             NexusFilterPill(
                                 label = f.label,
                                 selected = state.filter == f,
@@ -115,22 +128,47 @@ fun TasksScreen(
                                 testTag = "tasks_filter_${f.name.lowercase()}"
                             )
                         }
+                        items(state.categories.drop(1)) { cat ->
+                            NexusFilterPill(
+                                label = cat,
+                                selected = state.selectedCategory == cat,
+                                onClick = {
+                                    viewModel.setCategory(if (state.selectedCategory == cat) "All" else cat)
+                                },
+                                testTag = "tasks_cat_${cat.lowercase()}"
+                            )
+                        }
                     }
                 }
 
-                if (state.tasks.isEmpty()) {
+                if (state.viewMode != TaskViewMode.LIST) {
+                    item {
+                        TaskCalendarView(
+                            mode = state.viewMode,
+                            tasks = state.tasks,
+                            onSelectTask = { task ->
+                                editingTask = task
+                                showDialog = true
+                            }
+                        )
+                    }
+                } else if (state.tasks.isEmpty()) {
                     item {
                         NexusEmptyState(
                             icon = Icons.Outlined.CheckCircle,
                             title = if (state.filter == TaskFilter.COMPLETED) "No completed tasks" else "You're all caught up",
-                            message = "Tap + to add a task with optional deadline and local reminder."
+                            message = "Tap + to add a task with category, repeat rule, subtasks, or reminder."
                         )
                     }
                 } else {
                     items(state.tasks, key = { it.id }) { task ->
                         TaskRowCard(
                             task = task,
+                            subtasks = state.subtasksByTask[task.id].orEmpty(),
                             onToggle = { viewModel.toggleCompleted(task) },
+                            onToggleSubtask = viewModel::toggleSubtask,
+                            onAddSubtask = { subTitle -> viewModel.addSubtask(task.id, subTitle) },
+                            onDeleteSubtask = viewModel::deleteSubtask,
                             onClick = {
                                 editingTask = task
                                 showDialog = true
@@ -163,7 +201,7 @@ fun TasksScreen(
         TaskEditorDialog(
             initial = editingTask,
             onDismiss = { showDialog = false },
-            onSave = { title, desc, priority, deadline, reminder ->
+            onSave = { title, desc, priority, deadline, reminder, category, repeatRule ->
                 viewModel.saveTask(
                     existingId = editingTask?.id ?: 0L,
                     title = title,
@@ -171,7 +209,9 @@ fun TasksScreen(
                     priority = priority,
                     deadlineMillis = deadline,
                     reminderEnabled = reminder,
-                    isCompleted = editingTask?.isCompleted ?: false
+                    isCompleted = editingTask?.isCompleted ?: false,
+                    category = category,
+                    repeatRule = repeatRule
                 )
                 showDialog = false
             }
@@ -182,7 +222,11 @@ fun TasksScreen(
 @Composable
 private fun TaskRowCard(
     task: TaskEntity,
+    subtasks: List<com.example.data.local.TaskSubtaskEntity>,
     onToggle: () -> Unit,
+    onToggleSubtask: (com.example.data.local.TaskSubtaskEntity) -> Unit,
+    onAddSubtask: (String) -> Unit,
+    onDeleteSubtask: (Long) -> Unit,
     onClick: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -192,58 +236,75 @@ private fun TaskRowCard(
         0 -> Triple("Low", NexusEmeraldLight, NexusEmerald)
         else -> Triple("Normal", NexusAmberLight, NexusAmber)
     }
+    var showSubtasks by remember { mutableStateOf(false) }
+    var newSubtask by remember { mutableStateOf("") }
 
     NexusCard(
         onClick = onClick,
         elevation = 1.dp,
         modifier = Modifier.fillMaxWidth().testTag("task_card_${task.id}")
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 6.dp, top = 10.dp, bottom = 10.dp, end = 6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(
-                onClick = onToggle,
-                modifier = Modifier.testTag("task_toggle_${task.id}")
+        Column {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 6.dp, top = 10.dp, bottom = 10.dp, end = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = if (task.isCompleted) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
-                    contentDescription = if (task.isCompleted) "Mark incomplete" else "Mark completed",
-                    tint = if (task.isCompleted) NexusEmerald else MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = task.title,
-                    style = MaterialTheme.typography.titleSmall.copy(
-                        textDecoration = if (task.isCompleted) TextDecoration.LineThrough else TextDecoration.None
-                    ),
-                    color = if (task.isCompleted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (task.description.isNotBlank()) {
-                    Text(
-                        text = task.description,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                IconButton(
+                    onClick = onToggle,
+                    modifier = Modifier.testTag("task_toggle_${task.id}")
+                ) {
+                    Icon(
+                        imageVector = if (task.isCompleted) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                        contentDescription = if (task.isCompleted) "Mark incomplete" else "Mark completed",
+                        tint = if (task.isCompleted) NexusEmerald else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Spacer(Modifier.height(6.dp))
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    NexusStatusBadge(
-                        text = prioLabel,
-                        containerColor = prioBg,
-                        contentColor = prioFg
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = task.title,
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            textDecoration = if (task.isCompleted) TextDecoration.LineThrough else TextDecoration.None
+                        ),
+                        color = if (task.isCompleted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
+                    if (task.description.isNotBlank()) {
+                        Text(
+                            text = task.description,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        NexusStatusBadge(
+                            text = prioLabel,
+                            containerColor = prioBg,
+                            contentColor = prioFg
+                        )
+                        NexusStatusBadge(
+                            text = task.category,
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (task.repeatRule != "None") {
+                            NexusStatusBadge(
+                                text = "↻ ${task.repeatRule}",
+                                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                contentColor = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
                     if (task.deadlineMillis != null) {
+                        Spacer(Modifier.height(4.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
                                 imageVector = if (task.reminderEnabled) Icons.Outlined.NotificationsActive else Icons.Outlined.CalendarToday,
@@ -259,18 +320,85 @@ private fun TaskRowCard(
                             )
                         }
                     }
+                    TextButton(
+                        onClick = { showSubtasks = !showSubtasks },
+                        contentPadding = PaddingValues(horizontal = 0.dp, vertical = 2.dp)
+                    ) {
+                        val done = subtasks.count { it.isDone }
+                        Text(
+                            text = if (subtasks.isEmpty()) "+ Subtasks" else "Subtasks ($done/${subtasks.size})",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+                IconButton(
+                    onClick = onDelete,
+                    modifier = Modifier.testTag("task_delete_${task.id}")
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.DeleteOutline,
+                        contentDescription = "Delete task",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
             }
-            IconButton(
-                onClick = onDelete,
-                modifier = Modifier.testTag("task_delete_${task.id}")
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.DeleteOutline,
-                    contentDescription = "Delete task",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp)
-                )
+
+            if (showSubtasks) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 48.dp, end = 12.dp, bottom = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    subtasks.forEach { st ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            IconButton(onClick = { onToggleSubtask(st) }) {
+                                Icon(
+                                    if (st.isDone) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                                    contentDescription = "Toggle subtask",
+                                    tint = if (st.isDone) NexusEmerald else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            Text(
+                                text = st.title,
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    textDecoration = if (st.isDone) TextDecoration.LineThrough else TextDecoration.None
+                                ),
+                                modifier = Modifier.weight(1f)
+                            )
+                            IconButton(onClick = { onDeleteSubtask(st.id) }) {
+                                Icon(
+                                    Icons.Outlined.DeleteOutline,
+                                    contentDescription = "Delete subtask",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = newSubtask,
+                            onValueChange = { newSubtask = it },
+                            placeholder = { Text("Add subtask...") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Button(
+                            onClick = {
+                                onAddSubtask(newSubtask)
+                                newSubtask = ""
+                            },
+                            enabled = newSubtask.isNotBlank()
+                        ) { Text("Add") }
+                    }
+                }
             }
         }
     }
@@ -280,12 +408,14 @@ private fun TaskRowCard(
 private fun TaskEditorDialog(
     initial: TaskEntity?,
     onDismiss: () -> Unit,
-    onSave: (title: String, desc: String, priority: Int, deadline: Long?, reminder: Boolean) -> Unit
+    onSave: (title: String, desc: String, priority: Int, deadline: Long?, reminder: Boolean, category: String, repeatRule: String) -> Unit
 ) {
     val context = LocalContext.current
     var title by remember { mutableStateOf(initial?.title.orEmpty()) }
     var description by remember { mutableStateOf(initial?.description.orEmpty()) }
     var priority by remember { mutableIntStateOf(initial?.priority ?: 1) }
+    var category by remember { mutableStateOf(initial?.category ?: "Personal") }
+    var repeatRule by remember { mutableStateOf(initial?.repeatRule ?: "None") }
     var deadlineMillis by remember { mutableStateOf(initial?.deadlineMillis) }
     var reminderEnabled by remember { mutableStateOf(initial?.reminderEnabled ?: false) }
 
@@ -299,7 +429,7 @@ private fun TaskEditorDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (initial == null) "New Task" else "Edit Task") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
@@ -312,26 +442,31 @@ private fun TaskEditorDialog(
                     value = description,
                     onValueChange = { description = it },
                     label = { Text("Details (optional)") },
-                    maxLines = 3,
+                    maxLines = 2,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth().testTag("task_dialog_desc")
                 )
-                Column {
-                    Text(
-                        text = "Priority",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(0 to "Low", 1 to "Normal", 2 to "High").forEach { (value, label) ->
-                            NexusFilterPill(
-                                label = label,
-                                selected = priority == value,
-                                onClick = { priority = value },
-                                testTag = "task_prio_$value"
-                            )
-                        }
+                Text("Priority", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(0 to "Low", 1 to "Normal", 2 to "High").forEach { (value, label) ->
+                        NexusFilterPill(
+                            label = label,
+                            selected = priority == value,
+                            onClick = { priority = value },
+                            testTag = "task_prio_$value"
+                        )
+                    }
+                }
+                Text("Category", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(listOf("Personal", "Work", "Study", "Errands", "Health")) { cat ->
+                        NexusFilterPill(label = cat, selected = category == cat, onClick = { category = cat })
+                    }
+                }
+                Text("Repeat", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(listOf("None", "Daily", "Weekly", "Monthly")) { rule ->
+                        NexusFilterPill(label = rule, selected = repeatRule == rule, onClick = { repeatRule = rule })
                     }
                 }
                 Row(
@@ -422,7 +557,7 @@ private fun TaskEditorDialog(
         },
         confirmButton = {
             Button(
-                onClick = { onSave(title, description, priority, deadlineMillis, reminderEnabled) },
+                onClick = { onSave(title, description, priority, deadlineMillis, reminderEnabled, category, repeatRule) },
                 enabled = title.isNotBlank(),
                 modifier = Modifier.testTag("task_dialog_save")
             ) { Text("Save") }

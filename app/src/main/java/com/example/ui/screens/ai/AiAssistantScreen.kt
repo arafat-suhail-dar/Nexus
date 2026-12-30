@@ -52,17 +52,22 @@ import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ui.components.NexusCard
 import com.example.ui.components.NexusEmptyState
+import com.example.ui.components.NexusFilterPill
 import com.example.ui.components.NexusSubTopBar
+import kotlinx.coroutines.launch
 
 private val STARTER_PROMPTS = listOf(
     "Plan my day in 4 steps",
     "Explain compound interest simply",
     "Draft a concise follow-up email",
-    "Convert a quick checklist for travel"
+    "Create a packing checklist for 3 days"
+)
+
+private val TRANSLATE_LANGUAGES = listOf(
+    "Spanish", "French", "German", "Hindi", "Japanese", "Chinese", "Arabic", "Portuguese"
 )
 
 @Composable
@@ -73,6 +78,9 @@ fun AiAssistantScreen(
     val messages by viewModel.messages.collectAsStateWithLifecycle()
     val requestState by viewModel.requestState.collectAsStateWithLifecycle()
     val draft by viewModel.draft.collectAsStateWithLifecycle()
+    val selectedMode by viewModel.selectedMode.collectAsStateWithLifecycle()
+    val translateLang by viewModel.translateLanguage.collectAsStateWithLifecycle()
+    val defaultModel by viewModel.defaultModelId.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
@@ -103,8 +111,8 @@ fun AiAssistantScreen(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         NexusSubTopBar(
-            title = "AI Assistant",
-            subtitle = "Powered by Firebase AI Logic",
+            title = "AI Studio",
+            subtitle = "Firebase AI Logic · $defaultModel",
             onBack = onBack,
             actions = {
                 if (messages.isNotEmpty()) {
@@ -122,6 +130,44 @@ fun AiAssistantScreen(
             }
         )
 
+        // Mode switcher pills
+        LazyRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 760.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            items(AiStudioMode.entries) { mode ->
+                NexusFilterPill(
+                    label = mode.label,
+                    selected = selectedMode == mode,
+                    onClick = { viewModel.selectMode(mode) },
+                    testTag = "ai_mode_${mode.name.lowercase()}"
+                )
+            }
+        }
+
+        // Optional translate target language strip
+        if (selectedMode == AiStudioMode.TRANSLATE) {
+            LazyRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 760.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                items(TRANSLATE_LANGUAGES) { lang ->
+                    NexusFilterPill(
+                        label = lang,
+                        selected = translateLang == lang,
+                        onClick = { viewModel.setTranslateLanguage(lang) },
+                        testTag = "ai_lang_${lang.lowercase()}"
+                    )
+                }
+            }
+        }
+
         LazyColumn(
             state = listState,
             modifier = Modifier
@@ -129,15 +175,15 @@ fun AiAssistantScreen(
                 .weight(1f)
                 .widthIn(max = 760.dp)
                 .testTag("ai_messages_list"),
-            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
+            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (messages.isEmpty() && requestState is AiRequestState.Idle) {
                 item {
                     NexusEmptyState(
                         icon = Icons.Outlined.AutoAwesome,
-                        title = "How can I help today?",
-                        message = "Ask questions, brainstorm ideas, summarize text, or draft messages. No API key is needed."
+                        title = "AI Studio · ${selectedMode.label}",
+                        message = "Switch modes above to summarize, fix grammar, write, explain code, translate, or break down tasks. Powered by Firebase AI Logic with no embedded API key."
                     )
                 }
                 item {
@@ -343,7 +389,7 @@ fun AiAssistantScreen(
                     OutlinedTextField(
                         value = draft,
                         onValueChange = viewModel::updateDraft,
-                        placeholder = { Text("Ask NEXUS AI...") },
+                        placeholder = { Text(selectedMode.placeholder) },
                         maxLines = 4,
                         shape = RoundedCornerShape(20.dp),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),

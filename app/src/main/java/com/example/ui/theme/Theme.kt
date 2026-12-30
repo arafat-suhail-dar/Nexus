@@ -8,19 +8,24 @@ import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
+import com.example.data.local.AccentPalette
 import com.example.data.local.ThemeMode
 
-private val ColorShadeHigh = androidx.compose.ui.graphics.Color(0xFFE7EAEF)
+private val ColorShadeHigh = Color(0xFFE7EAEF)
 
-private val NexusLightColorScheme = lightColorScheme(
-    primary = NexusCobalt,
+private fun buildLightScheme(accent: AccentPalette) = lightColorScheme(
+    primary = Color(accent.lightHex),
     onPrimary = NexusWhite,
-    primaryContainer = NexusCobaltLight,
-    onPrimaryContainer = NexusCobaltDark,
+    primaryContainer = Color(accent.containerHex),
+    onPrimaryContainer = Color(accent.lightHex),
     secondary = NexusInk,
     onSecondary = NexusWhite,
     secondaryContainer = NexusSurfaceVariant,
@@ -47,10 +52,10 @@ private val NexusLightColorScheme = lightColorScheme(
     onErrorContainer = NexusCrimson
 )
 
-private val NexusDarkColorScheme = darkColorScheme(
-    primary = DarkCobalt,
+private fun buildDarkScheme(accent: AccentPalette) = darkColorScheme(
+    primary = Color(accent.darkHex),
     onPrimary = DarkCanvas,
-    primaryContainer = DarkCobaltContainer,
+    primaryContainer = Color(accent.lightHex).copy(alpha = 0.25f),
     onPrimaryContainer = DarkInk,
     secondary = DarkInk,
     onSecondary = DarkCanvas,
@@ -58,8 +63,8 @@ private val NexusDarkColorScheme = darkColorScheme(
     onSecondaryContainer = DarkInk,
     tertiary = NexusEmerald,
     onTertiary = DarkCanvas,
-    tertiaryContainer = androidx.compose.ui.graphics.Color(0xFF123020),
-    onTertiaryContainer = androidx.compose.ui.graphics.Color(0xFF81D9A4),
+    tertiaryContainer = Color(0xFF123020),
+    onTertiaryContainer = Color(0xFF81D9A4),
     background = DarkCanvas,
     onBackground = DarkInk,
     surface = DarkSurface,
@@ -69,9 +74,9 @@ private val NexusDarkColorScheme = darkColorScheme(
     surfaceContainerLowest = DarkCanvas,
     surfaceContainerLow = DarkSurface,
     surfaceContainer = DarkSurfaceVariant,
-    surfaceContainerHigh = androidx.compose.ui.graphics.Color(0xFF262C38),
+    surfaceContainerHigh = Color(0xFF262C38),
     outline = DarkBorder,
-    outlineVariant = androidx.compose.ui.graphics.Color(0xFF212733),
+    outlineVariant = Color(0xFF212733),
     error = DarkCrimson,
     onError = DarkCanvas,
     errorContainer = DarkCrimsonContainer,
@@ -89,6 +94,8 @@ val NexusShapes = Shapes(
 @Composable
 fun NexusTheme(
     themeMode: ThemeMode = ThemeMode.LIGHT,
+    accentPalette: AccentPalette = AccentPalette.COBALT,
+    fontScale: Float = 1.0f,
     content: @Composable () -> Unit
 ) {
     val isDark = when (themeMode) {
@@ -97,7 +104,7 @@ fun NexusTheme(
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
     }
 
-    val colorScheme = if (isDark) NexusDarkColorScheme else NexusLightColorScheme
+    val colorScheme = if (isDark) buildDarkScheme(accentPalette) else buildLightScheme(accentPalette)
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
@@ -108,10 +115,18 @@ fun NexusTheme(
         }
     }
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = NexusTypography,
-        shapes = NexusShapes,
-        content = content
+    val baseDensity = LocalDensity.current
+    val scaledDensity = Density(
+        density = baseDensity.density,
+        fontScale = (baseDensity.fontScale * fontScale).coerceIn(0.8f, 1.5f)
     )
+
+    CompositionLocalProvider(LocalDensity provides scaledDensity) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = NexusTypography,
+            shapes = NexusShapes,
+            content = content
+        )
+    }
 }

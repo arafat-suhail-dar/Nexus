@@ -1,10 +1,13 @@
 package com.example
 
+import com.example.domain.AdvancedCalculatorsEngine
 import com.example.domain.CalcResult
 import com.example.domain.CalculatorEngine
+import com.example.domain.QrAndDevUtils
 import com.example.domain.UnitCategory
 import com.example.domain.UnitConverterEngine
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -63,5 +66,64 @@ class NexusDomainTest {
     fun calculator_rejectsMalformedTrailingTokens() {
         val result = CalculatorEngine.evaluate("1.2.3")
         assertTrue(result is CalcResult.Error)
+    }
+
+    @Test
+    fun advancedCalculators_emiAndInterestAndGst() {
+        val zeroRateEmi = AdvancedCalculatorsEngine.calculateEmi(12000.0, 0.0, 12)
+        assertNotNull(zeroRateEmi)
+        assertEquals(1000.0, zeroRateEmi!!.monthlyEmi, 1e-4)
+
+        val simple = AdvancedCalculatorsEngine.simpleInterest(1000.0, 5.0, 2.0)
+        assertNotNull(simple)
+        assertEquals(100.0, simple!!.interest, 1e-4)
+        assertEquals(1100.0, simple.totalAmount, 1e-4)
+
+        val compound = AdvancedCalculatorsEngine.compoundInterest(1000.0, 12.0, 1.0, 12)
+        assertNotNull(compound)
+        assertEquals(1126.825, compound!!.totalAmount, 1e-2)
+
+        val excl = AdvancedCalculatorsEngine.gstExclusive(100.0, 18.0)
+        assertEquals(118.0, excl!!.totalAmount, 1e-4)
+
+        val incl = AdvancedCalculatorsEngine.gstInclusive(118.0, 18.0)
+        assertEquals(100.0, incl!!.baseAmount, 1e-4)
+
+        val disc = AdvancedCalculatorsEngine.discount(200.0, 25.0)
+        assertEquals(150.0, disc!!.finalPrice, 1e-4)
+    }
+
+    @Test
+    fun advancedCalculators_radixAndFuelAndUnitPrice() {
+        val converted = AdvancedCalculatorsEngine.convertBase("0xFF", 16)
+        assertNotNull(converted)
+        assertEquals("255", converted!!.decimal)
+        assertEquals("11111111", converted.binary)
+        assertEquals("377", converted.octal)
+        assertEquals("FF", converted.hex)
+
+        val fuel = AdvancedCalculatorsEngine.fuelCost(150.0, 15.0, 2.0)
+        assertNotNull(fuel)
+        assertEquals(10.0, fuel!!.first, 1e-4)
+        assertEquals(20.0, fuel.second, 1e-4)
+
+        assertEquals(2.5, AdvancedCalculatorsEngine.unitPrice(10.0, 4.0)!!, 1e-4)
+    }
+
+    @Test
+    fun qrAndDevUtils_passwordStrengthAndCaseConverters() {
+        val weak = QrAndDevUtils.evaluatePasswordStrength("abc")
+        assertEquals("Weak", weak.label)
+
+        val strong = QrAndDevUtils.evaluatePasswordStrength("N3xus!Strong#Vault99")
+        assertTrue(strong.score >= 4)
+
+        val generated = QrAndDevUtils.generatePassword(20)
+        assertEquals(20, generated.length)
+
+        assertEquals("Hello World Test", QrAndDevUtils.toTitleCase("hello world test"))
+        assertEquals("hello_world_test", QrAndDevUtils.toSnakeCase("Hello World Test!"))
+        assertEquals("hello-world-test", QrAndDevUtils.toKebabCase("Hello World Test!"))
+        assertEquals("helloWorldTest", QrAndDevUtils.toCamelCase("Hello World Test!"))
     }
 }

@@ -2,6 +2,7 @@ package com.example.ui.navigation
 
 import android.app.Application
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,7 +31,11 @@ import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -48,18 +53,30 @@ import com.example.core.NexusRoutes
 import com.example.core.NexusTool
 import com.example.ui.screens.activity.ActivityScreen
 import com.example.ui.screens.activity.ActivityViewModel
+import com.example.ui.screens.advcalc.AdvancedCalculatorsScreen
 import com.example.ui.screens.ai.AiAssistantScreen
 import com.example.ui.screens.ai.AiAssistantViewModel
+import com.example.ui.screens.analytics.AnalyticsScreen
 import com.example.ui.screens.calculator.CalculatorScreen
 import com.example.ui.screens.calculator.CalculatorViewModel
 import com.example.ui.screens.clock.ClockScreen
 import com.example.ui.screens.clock.ClockViewModel
 import com.example.ui.screens.converter.ConverterScreen
 import com.example.ui.screens.converter.ConverterViewModel
+import com.example.ui.screens.device.DeviceInfoScreen
+import com.example.ui.screens.education.EducationScreen
+import com.example.ui.screens.everyday.EverydayScreen
+import com.example.ui.screens.files.FileManagerScreen
+import com.example.ui.screens.help.HelpCenterScreen
 import com.example.ui.screens.home.HomeScreen
 import com.example.ui.screens.home.HomeViewModel
+import com.example.ui.screens.internet.InternetToolsScreen
+import com.example.ui.screens.media.MediaCreativeScreen
 import com.example.ui.screens.notes.NotesScreen
 import com.example.ui.screens.notes.NotesViewModel
+import com.example.ui.screens.productivity.ProductivityScreen
+import com.example.ui.screens.productivity.ProductivityViewModel
+import com.example.ui.screens.security.SecurityPrivacyScreen
 import com.example.ui.screens.settings.SettingsScreen
 import com.example.ui.screens.settings.SettingsViewModel
 import com.example.ui.screens.tasks.TasksScreen
@@ -84,14 +101,29 @@ private val topLevelTabs = listOf(
     TopLevelTab(NexusRoutes.SETTINGS, "Settings", Icons.Rounded.Settings, Icons.Outlined.Settings, "nav_settings")
 )
 
+private val validDeepLinkRoutes = NexusTool.entries.map { it.route }.toSet()
+
 @Composable
-fun NexusAppShell(container: AppContainer) {
+fun NexusAppShell(
+    container: AppContainer,
+    initialRoute: String? = null
+) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
     val topLevelRoutes = topLevelTabs.map { it.route }.toSet()
     val showTopLevelChrome = currentDestination?.route in topLevelRoutes
     val app = LocalContext.current.applicationContext as Application
+    var handledDeepLink by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(initialRoute) {
+        if (!handledDeepLink && initialRoute != null && initialRoute in validDeepLinkRoutes) {
+            handledDeepLink = true
+            navController.navigate(initialRoute) {
+                launchSingleTop = true
+            }
+        }
+    }
 
     val navigateToTab: (String) -> Unit = { route ->
         navController.navigate(route) {
@@ -117,7 +149,7 @@ fun NexusAppShell(container: AppContainer) {
             containerColor = MaterialTheme.colorScheme.background,
             bottomBar = {
                 if (showTopLevelChrome && !useRail) {
-                    androidx.compose.foundation.layout.Column {
+                    Column {
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         NavigationBar(
                             containerColor = MaterialTheme.colorScheme.surface,
@@ -216,6 +248,7 @@ fun NexusAppShell(container: AppContainer) {
                         SettingsScreen(viewModel = vm)
                     }
 
+                    // Core Tools
                     composable(NexusRoutes.CALCULATOR) {
                         val vm: CalculatorViewModel = viewModel(factory = CalculatorViewModel.factory(container))
                         CalculatorScreen(viewModel = vm, onBack = { navController.popBackStack() })
@@ -243,6 +276,42 @@ fun NexusAppShell(container: AppContainer) {
                     composable(NexusRoutes.AI_ASSISTANT) {
                         val vm: AiAssistantViewModel = viewModel(factory = AiAssistantViewModel.factory(app, container))
                         AiAssistantScreen(viewModel = vm, onBack = { navController.popBackStack() })
+                    }
+
+                    // Ecosystem Hubs
+                    composable(NexusRoutes.PRODUCTIVITY) {
+                        val vm: ProductivityViewModel = viewModel(factory = ProductivityViewModel.factory(container))
+                        ProductivityScreen(viewModel = vm, onBack = { navController.popBackStack() })
+                    }
+                    composable(NexusRoutes.ADV_CALCULATORS) {
+                        AdvancedCalculatorsScreen(onBack = { navController.popBackStack() })
+                    }
+                    composable(NexusRoutes.FILE_MANAGER) {
+                        FileManagerScreen(onBack = { navController.popBackStack() })
+                    }
+                    composable(NexusRoutes.INTERNET_TOOLS) {
+                        InternetToolsScreen(onBack = { navController.popBackStack() })
+                    }
+                    composable(NexusRoutes.DEVICE_INFO) {
+                        DeviceInfoScreen(onBack = { navController.popBackStack() })
+                    }
+                    composable(NexusRoutes.EDUCATION) {
+                        EducationScreen(container = container, onBack = { navController.popBackStack() })
+                    }
+                    composable(NexusRoutes.SECURITY) {
+                        SecurityPrivacyScreen(container = container, onBack = { navController.popBackStack() })
+                    }
+                    composable(NexusRoutes.MEDIA_CREATIVE) {
+                        MediaCreativeScreen(onBack = { navController.popBackStack() })
+                    }
+                    composable(NexusRoutes.EVERYDAY) {
+                        EverydayScreen(container = container, onBack = { navController.popBackStack() })
+                    }
+                    composable(NexusRoutes.ANALYTICS) {
+                        AnalyticsScreen(container = container, onBack = { navController.popBackStack() })
+                    }
+                    composable(NexusRoutes.HELP_CENTER) {
+                        HelpCenterScreen(onOpenTool = openTool, onBack = { navController.popBackStack() })
                     }
                 }
             }

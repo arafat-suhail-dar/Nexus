@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.AppContainer
+import com.example.data.local.AccentPalette
 import com.example.data.local.ThemeMode
 import com.example.data.local.UserSettings
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,6 +30,48 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
 
     fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch { container.preferences.setThemeMode(mode) }
+    }
+
+    fun setAccentPalette(palette: AccentPalette) {
+        viewModelScope.launch { container.preferences.setAccentPalette(palette) }
+    }
+
+    fun setFontScale(scale: Float) {
+        viewModelScope.launch { container.preferences.setFontScale(scale) }
+    }
+
+    fun setHapticsEnabled(enabled: Boolean) {
+        viewModelScope.launch { container.preferences.setHapticsEnabled(enabled) }
+    }
+
+    fun setAutoSyncWeather(enabled: Boolean) {
+        viewModelScope.launch { container.preferences.setAutoSyncWeather(enabled) }
+    }
+
+    fun setAiDefaultModel(modelId: String) {
+        viewModelScope.launch {
+            container.preferences.setAiDefaultModel(modelId)
+            _statusMessage.value = "Default AI model updated to $modelId."
+        }
+    }
+
+    fun moveDashboardSection(key: String, direction: Int) {
+        val current = settings.value.dashboardOrder.toMutableList()
+        val idx = current.indexOf(key)
+        val target = idx + direction
+        if (idx in current.indices && target in current.indices) {
+            current.removeAt(idx)
+            current.add(target, key)
+            viewModelScope.launch { container.preferences.setDashboardOrder(current) }
+        }
+    }
+
+    fun exportSettingsJsonString(): String {
+        return container.preferences.exportSettingsJson(settings.value).toString(2)
+    }
+
+    fun notifyMessage(msg: String) {
+        _statusMessage.value = msg
     }
 
     fun setUserName(name: String) {

@@ -23,4 +23,10 @@
     <string name="notif_channel_tasks_desc">Alerts for scheduled task deadlines</string>
     <string name="notif_channel_alarms_name">Alarms and Timers</string>
     <string name="notif_channel_alarms_desc">Alerts when alarms or countdown timers finish</string>
+    <string name="shortcut_ai_short">AI Assistant</string>
+    <string name="shortcut_tasks_short">Tasks</string>
+    <string name="shortcut_notes_short">Notes</string>
+    <string name="shortcut_calc_short">Calculator</string>
+    <string name="widget_quick_notes_title">NEXUS Quick Notes</string>
+    <string name="widget_quick_notes_desc">Jump straight to your latest notes and pending tasks</string>
 </resources>

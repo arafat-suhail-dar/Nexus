@@ -79,6 +79,11 @@ class AiAssistantViewModel(
         .map { it.aiDefaultModel }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "gemini-3.5-flash-lite")
 
+    val isUsingOpenRouter: Boolean = container.openRouterApiClient.hasApiKey()
+
+    fun displayModelLabel(selectedModelId: String): String =
+        if (isUsingOpenRouter) "OpenRouter (openrouter/free)" else selectedModelId
+
     val useCelsius: StateFlow<Boolean> = container.preferences.settingsFlow
         .map { it.useCelsius }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
@@ -311,9 +316,9 @@ class AiAssistantViewModel(
             _mediaNotice.value = null
         }
 
-        if (!container.geminiApiClient.hasApiKey()) {
+        if (!container.openRouterApiClient.hasApiKey() && !container.geminiApiClient.hasApiKey()) {
             _requestState.value = AiRequestState.Error(
-                message = "GEMINI_API_KEY is not configured in this build. Add GEMINI_API_KEY to GitHub Actions Secrets (or .env for local builds) and rebuild.",
+                message = "No AI API key is configured in this build. Add OPENROUTER_API_KEY (or GEMINI_API_KEY) to GitHub Actions Secrets and rebuild.",
                 lastPrompt = displayText
             )
             return
@@ -378,26 +383,49 @@ class AiAssistantViewModel(
                     )
                 }
 
-                val result = runWithFallback { model ->
-                    container.geminiApiClient.streamChat(
-                        modelName = model.name,
-                        thinkingLevel = model.thinkingLevel,
-                        systemInstruction = systemPrompt,
-                        history = historySnapshot,
-                        promptText = fullPromptText,
-                        attachments = mediaPayload,
-                        enableWeb = useWeb,
-                        onUpdate = { update ->
-                            if (update.text.isNotEmpty()) {
-                                _requestState.value = AiRequestState.Streaming(
-                                    text = update.text,
-                                    sources = update.sources,
-                                    searchQueries = update.searchQueries,
-                                    weather = weatherCard
-                                )
+                val result = if (isUsingOpenRouter) {
+                    withTimeout(FALLBACK_TIMEOUT_MS) {
+                        container.openRouterApiClient.streamChat(
+                            modelName = defaultModelId.value,
+                            systemInstruction = systemPrompt,
+                            history = historySnapshot,
+                            promptText = fullPromptText,
+                            attachments = mediaPayload,
+                            enableWeb = useWeb,
+                            onUpdate = { update ->
+                                if (update.text.isNotEmpty()) {
+                                    _requestState.value = AiRequestState.Streaming(
+                                        text = update.text,
+                                        sources = update.sources,
+                                        searchQueries = update.searchQueries,
+                                        weather = weatherCard
+                                    )
+                                }
                             }
-                        }
-                    )
+                        )
+                    }
+                } else {
+                    runWithFallback { model ->
+                        container.geminiApiClient.streamChat(
+                            modelName = model.name,
+                            thinkingLevel = model.thinkingLevel,
+                            systemInstruction = systemPrompt,
+                            history = historySnapshot,
+                            promptText = fullPromptText,
+                            attachments = mediaPayload,
+                            enableWeb = useWeb,
+                            onUpdate = { update ->
+                                if (update.text.isNotEmpty()) {
+                                    _requestState.value = AiRequestState.Streaming(
+                                        text = update.text,
+                                        sources = update.sources,
+                                        searchQueries = update.searchQueries,
+                                        weather = weatherCard
+                                    )
+                                }
+                            }
+                        )
+                    }
                 }
 
                 if (result.text.isNotBlank()) {
@@ -424,7 +452,7 @@ class AiAssistantViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.e(TAG, "Gemini API chat failed", e)
+                Log.e(TAG, "AI chat request failed", e)
                 val message = (e.localizedMessage ?: e.message.orEmpty())
                     .ifBlank { "AI request failed. Please try again." }
                 _requestState.value = AiRequestState.Error(

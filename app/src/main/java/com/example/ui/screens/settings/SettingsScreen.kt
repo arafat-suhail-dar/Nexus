@@ -506,11 +506,7 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = if (viewModel.hasCustomGeminiKey) {
-                                "Gemini API (GEMINI_API_KEY active)"
-                            } else {
-                                "Gemini API (GEMINI_API_KEY not set — add it to GitHub Secrets and rebuild)"
-                            },
+                            text = viewModel.activeAiProviderLabel,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -687,7 +683,7 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
             onDismissRequest = { showAboutDialog = false },
             title = { Text("NEXUS") },
             text = {
-                Text("Version ${BuildConfig.VERSION_NAME}\nPackage: ${BuildConfig.APPLICATION_ID}\n\nAll-in-one Android utility ecosystem built with Kotlin, Jetpack Compose, Material 3, Room, DataStore, Retrofit, OkHttp, ZXing, WorkManager, and the Gemini API.")
+                Text("Version ${BuildConfig.VERSION_NAME}\nPackage: ${BuildConfig.APPLICATION_ID}\n\nAll-in-one Android utility ecosystem built with Kotlin, Jetpack Compose, Material 3, Room, DataStore, Retrofit, OkHttp, ZXing, WorkManager, OpenRouter, and the Gemini API.")
             },
             confirmButton = {
                 TextButton(onClick = { showAboutDialog = false }) { Text("Close") }

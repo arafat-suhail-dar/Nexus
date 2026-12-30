@@ -27,7 +27,14 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     val statusMessage: StateFlow<String?> = _statusMessage.asStateFlow()
 
     val hasCustomWeatherKey: Boolean = container.weatherRepository.hasWeatherApiKey()
+    val hasOpenRouterKey: Boolean = container.openRouterApiClient.hasApiKey()
     val hasCustomGeminiKey: Boolean = container.geminiApiClient.hasApiKey()
+    val hasAnyAiKey: Boolean = hasOpenRouterKey || hasCustomGeminiKey
+    val activeAiProviderLabel: String = when {
+        hasOpenRouterKey -> "OpenRouter API (active · openrouter/free)"
+        hasCustomGeminiKey -> "Gemini API (GEMINI_API_KEY active)"
+        else -> "No AI key configured (add OPENROUTER_API_KEY or GEMINI_API_KEY)"
+    }
 
     fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch { container.preferences.setThemeMode(mode) }

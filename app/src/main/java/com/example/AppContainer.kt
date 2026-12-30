@@ -4,6 +4,7 @@ import android.content.Context
 import com.example.data.local.NexusDatabase
 import com.example.data.local.UserPreferencesRepository
 import com.example.data.remote.GeminiApiClient
+import com.example.data.remote.OpenRouterApiClient
 import com.example.data.remote.WeatherApiService
 import com.example.data.remote.WeatherRepository
 import com.example.data.repository.CalculatorRepository
@@ -66,6 +67,10 @@ class AppContainer(context: Context) {
 
     val geminiApiClient: GeminiApiClient by lazy {
         GeminiApiClient(okHttpClient = aiOkHttpClient)
+    }
+
+    val openRouterApiClient: OpenRouterApiClient by lazy {
+        OpenRouterApiClient(okHttpClient = aiOkHttpClient)
     }
 
     val weatherRepository: WeatherRepository by lazy {

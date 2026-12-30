@@ -138,7 +138,7 @@ fun AiAssistantScreen(
     ) {
         NexusSubTopBar(
             title = "AI Studio",
-            subtitle = "Web search · Photos & video · Weather · $defaultModel",
+            subtitle = "Web search · Photos & video · Weather · ${viewModel.displayModelLabel(defaultModel)}",
             onBack = onBack,
             actions = {
                 if (messages.isNotEmpty()) {

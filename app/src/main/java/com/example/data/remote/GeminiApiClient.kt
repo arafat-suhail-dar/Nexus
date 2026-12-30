@@ -213,7 +213,8 @@ class GeminiApiClient(
         val key = apiKeyProvider().trim()
         return key.isNotEmpty() &&
             key != "MY_GEMINI_API_KEY" &&
-            !key.startsWith("YOUR_")
+            !key.startsWith("YOUR_") &&
+            !OpenRouterApiClient.isOpenRouterKey(key)
     }
 
     suspend fun streamChat(

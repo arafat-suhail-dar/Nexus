@@ -89,8 +89,8 @@ fun HelpCenterScreen(
             item {
                 HelpTipCard(
                     icon = Icons.Outlined.Info,
-                    title = "AI Studio (Gemini API)",
-                    body = "AI Studio connects directly to the Gemini API using GEMINI_API_KEY configured at build time. Choose between Gemini 3.5 Flash-Lite (fast) and Gemini 4 Hydrogen (deeper reasoning) in Settings."
+                    title = "AI Studio (OpenRouter / Gemini API)",
+                    body = "AI Studio connects directly to OpenRouter (via OPENROUTER_API_KEY or an sk-or- key in GEMINI_API_KEY) or the Gemini API, configured automatically at build time via GitHub Actions Secrets."
                 )
             }
 

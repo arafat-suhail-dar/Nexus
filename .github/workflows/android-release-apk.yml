@@ -118,6 +118,7 @@ jobs:
       - name: Configure .env for Secrets Gradle Plugin
         env:
           WEATHER_API_KEY: ${{ secrets.WEATHER_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           set -euo pipefail
@@ -128,11 +129,20 @@ jobs:
           else
             echo "::warning::WEATHER_API_KEY secret is not set; WeatherAPI.com live forecasts will be disabled in this APK."
           fi
+          if [ -n "$OPENROUTER_API_KEY" ]; then
+            printf 'OPENROUTER_API_KEY=%s\n' "$OPENROUTER_API_KEY" >> .env
+            echo "Configured OPENROUTER_API_KEY in .env for BuildConfig."
+          fi
           if [ -n "$GEMINI_API_KEY" ]; then
             printf 'GEMINI_API_KEY=%s\n' "$GEMINI_API_KEY" >> .env
-            echo "Configured GEMINI_API_KEY in .env for BuildConfig."
-          else
-            echo "::warning::GEMINI_API_KEY secret is not set; NEXUS AI Studio will be disabled in this APK."
+            if [[ "$GEMINI_API_KEY" == sk-or-* ]]; then
+              echo "Configured GEMINI_API_KEY (detected OpenRouter key format) in .env for BuildConfig."
+            else
+              echo "Configured GEMINI_API_KEY in .env for BuildConfig."
+            fi
+          fi
+          if [ -z "$OPENROUTER_API_KEY" ] && [ -z "$GEMINI_API_KEY" ]; then
+            echo "::warning::Neither OPENROUTER_API_KEY nor GEMINI_API_KEY is set; NEXUS AI Studio will be disabled in this APK."
           fi
 
       - name: Configure google-services.json from secret

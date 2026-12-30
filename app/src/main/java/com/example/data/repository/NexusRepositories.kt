@@ -81,9 +81,25 @@ class ClockRepository(private val alarmDao: AlarmDao) {
 class ChatRepository(private val chatMessageDao: ChatMessageDao) {
     val messages: Flow<List<ChatMessageEntity>> = chatMessageDao.observeMessages()
 
-    suspend fun addMessage(role: String, content: String, isError: Boolean = false): Long =
+    suspend fun addMessage(
+        role: String,
+        content: String,
+        isError: Boolean = false,
+        sourcesJson: String = "",
+        searchQueriesJson: String = "",
+        attachmentsJson: String = "",
+        weatherJson: String = ""
+    ): Long =
         chatMessageDao.insertMessage(
-            ChatMessageEntity(role = role, content = content, isError = isError)
+            ChatMessageEntity(
+                role = role,
+                content = content,
+                isError = isError,
+                sourcesJson = sourcesJson,
+                searchQueriesJson = searchQueriesJson,
+                attachmentsJson = attachmentsJson,
+                weatherJson = weatherJson
+            )
         )
 
     suspend fun deleteById(id: Long) = chatMessageDao.deleteById(id)

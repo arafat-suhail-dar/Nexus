@@ -30,7 +30,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         WeatherHistoryEntity::class,
         ToolActivityLogEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class NexusDatabase : RoomDatabase() {
@@ -69,13 +69,22 @@ abstract class NexusDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE chat_messages ADD COLUMN sourcesJson TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE chat_messages ADD COLUMN searchQueriesJson TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE chat_messages ADD COLUMN attachmentsJson TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE chat_messages ADD COLUMN weatherJson TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         fun create(context: Context): NexusDatabase {
             return Room.databaseBuilder(
                 context.applicationContext,
                 NexusDatabase::class.java,
                 DB_NAME
             )
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .fallbackToDestructiveMigration(dropAllTables = true)
                 .build()
         }

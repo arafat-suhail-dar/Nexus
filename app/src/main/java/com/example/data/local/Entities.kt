@@ -54,7 +54,11 @@ data class ChatMessageEntity(
     val role: String, // "user" or "model"
     val content: String,
     val isError: Boolean = false,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val sourcesJson: String = "",
+    val searchQueriesJson: String = "",
+    val attachmentsJson: String = "",
+    val weatherJson: String = ""
 )
 
 @Entity(tableName = "tool_usage")

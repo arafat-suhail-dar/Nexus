@@ -161,4 +161,18 @@ class NexusDomainTest {
         val banner = com.example.domain.ColorAndAsciiUtils.renderBlockAscii("NEXUS", "Banner Box")
         assertTrue(banner.contains("NEXUS"))
     }
+
+    @Test
+    fun aiMetadataCodec_extractsWeatherCity() {
+        assertTrue(com.example.ui.screens.ai.AiMetadataCodec.isWeatherQuery("What's the weather in Tokyo today?"))
+        assertTrue(com.example.ui.screens.ai.AiMetadataCodec.isWeatherQuery("Will it rain tomorrow?"))
+        assertEquals(
+            "Tokyo",
+            com.example.ui.screens.ai.AiMetadataCodec.extractWeatherCity("What is the weather in Tokyo today?")
+        )
+        assertEquals(
+            "New York",
+            com.example.ui.screens.ai.AiMetadataCodec.extractWeatherCity("forecast for New York?")
+        )
+    }
 }

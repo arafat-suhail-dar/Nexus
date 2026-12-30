@@ -1,0 +1,250 @@
+name: Android Release APK
+
+on:
+  push:
+    branches: [ main, master ]
+    paths-ignore:
+      - 'Release/**'
+    tags:
+      - 'v[0-9]*'
+      - '!*-*'
+      - '!*nightly*'
+      - '!*alpha*'
+      - '!*beta*'
+      - '!*rc*'
+      - '!*pre*'
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: 'Optional release tag (e.g., v1, v2, v1.1). Leave blank for an artifact + Release/ folder build.'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-apk-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-release:
+    name: Build & Sign Release APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 0
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Compute version and release metadata
+        id: version
+        env:
+          INPUT_TAG_NAME: ${{ inputs.tag_name }}
+        run: |
+          set -euo pipefail
+          # Offset above existing debug workflow runs so release APKs install cleanly over prior debug builds.
+          VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))
+          SHOULD_RELEASE="false"
+
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            RELEASE_TAG="$GITHUB_REF_NAME"
+            if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+(\.[0-9]+)*$ ]]; then
+              echo "::error::Tag '$RELEASE_TAG' is not a stable numeric tag like v1, v2, or v1.0."
+              exit 1
+            fi
+            VERSION_NAME="${RELEASE_TAG#v}"
+            SHOULD_RELEASE="true"
+          elif [ -n "$INPUT_TAG_NAME" ]; then
+            if [[ ! "$INPUT_TAG_NAME" =~ ^v[0-9]+(\.[0-9]+)*$ ]]; then
+              echo "::error::Input tag_name '$INPUT_TAG_NAME' must look like v1, v2, or v1.0 (no pre-release suffixes)."
+              exit 1
+            fi
+            RELEASE_TAG="$INPUT_TAG_NAME"
+            VERSION_NAME="${RELEASE_TAG#v}"
+            SHOULD_RELEASE="true"
+          else
+            RELEASE_TAG="release-${GITHUB_RUN_NUMBER}"
+            VERSION_NAME="1.0.${GITHUB_RUN_NUMBER}"
+          fi
+
+          echo "release_tag=${RELEASE_TAG}" >> "$GITHUB_OUTPUT"
+          echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
+          echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
+          echo "should_release=${SHOULD_RELEASE}" >> "$GITHUB_OUTPUT"
+          echo "Prepared ${RELEASE_TAG} (versionCode=${VERSION_CODE}, versionName=${VERSION_NAME}, publishRelease=${SHOULD_RELEASE})"
+
+      - name: Restore consistent keystore from DEBUG_KEYSTORE_BASE64 secret
+        env:
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
+            printf '%s' "$DEBUG_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > debug.keystore
+            echo "Restored debug.keystore from DEBUG_KEYSTORE_BASE64 secret."
+          elif [ -f debug.keystore.base64 ]; then
+            tr -d '[:space:]' < debug.keystore.base64 | base64 --decode > debug.keystore
+            echo "Restored debug.keystore from repository debug.keystore.base64."
+          elif [ -f debug.keystore ]; then
+            echo "Using existing debug.keystore."
+          else
+            echo "::error::No keystore found (DEBUG_KEYSTORE_BASE64 secret or debug.keystore.base64). Refusing to generate a random keystore because that breaks in-place APK updates and Firebase SHA-1."
+            exit 1
+          fi
+
+          if ! keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey > /dev/null 2>&1; then
+            echo "::error::Failed to open debug.keystore with alias 'androiddebugkey' and password 'android'."
+            exit 1
+          fi
+
+          SHA1=$(keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | grep -m1 "SHA1:" | sed 's/^[[:space:]]*//')
+          echo "Verified signing keystore (${SHA1})."
+
+      - name: Configure .env for Secrets Gradle Plugin
+        env:
+          WEATHER_API_KEY: ${{ secrets.WEATHER_API_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -n "$WEATHER_API_KEY" ]; then
+            printf 'WEATHER_API_KEY=%s\n' "$WEATHER_API_KEY" > .env
+            echo "Configured WEATHER_API_KEY in .env for BuildConfig."
+          else
+            echo "::warning::WEATHER_API_KEY secret is not set; WeatherAPI.com live forecasts will be disabled in this APK."
+          fi
+
+      - name: Configure google-services.json from secret
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          set -euo pipefail
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+            echo "Configured app/google-services.json from GOOGLE_SERVICES_JSON secret."
+          elif [ ! -f app/google-services.json ]; then
+            echo "::warning::GOOGLE_SERVICES_JSON secret is not set and app/google-services.json is missing; Firebase features will be disabled in this APK."
+          fi
+
+      - name: Build unsigned Release APK (leaving app/build.gradle.kts untouched)
+        env:
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+        run: |
+          set -euo pipefail
+          cat <<'EOF' > ci-unsigned-release.init.gradle
+          allprojects { proj ->
+            proj.plugins.withId('com.android.application') {
+              def androidComponents = proj.extensions.findByName('androidComponents')
+              if (androidComponents != null) {
+                androidComponents.finalizeDsl { ext ->
+                  ext.buildTypes.getByName('release').signingConfig = null
+                }
+              }
+            }
+          }
+          EOF
+          ./gradlew :app:assembleRelease --no-daemon --no-configuration-cache --init-script ci-unsigned-release.init.gradle
+
+      - name: Align and sign Release APK with apksigner
+        env:
+          RELEASE_TAG: ${{ steps.version.outputs.release_tag }}
+        run: |
+          set -euo pipefail
+          UNSIGNED_APK=$(find app/build/outputs/apk/release -maxdepth 1 -name '*unsigned*.apk' -type f | head -n 1 || true)
+          if [ -z "$UNSIGNED_APK" ] || [ ! -f "$UNSIGNED_APK" ]; then
+            echo "::error::Expected unsigned release APK not found in app/build/outputs/apk/release/"
+            ls -la app/build/outputs/apk/release/ || true
+            exit 1
+          fi
+
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          if [ -z "$SDK_ROOT" ] || [ ! -d "$SDK_ROOT/build-tools" ]; then
+            echo "::error::Android SDK build-tools not found (ANDROID_HOME='$SDK_ROOT')."
+            exit 1
+          fi
+
+          BUILD_TOOLS_DIR=$(find "$SDK_ROOT/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)
+          ZIPALIGN="$BUILD_TOOLS_DIR/zipalign"
+          APKSIGNER="$BUILD_TOOLS_DIR/apksigner"
+
+          if [ ! -x "$ZIPALIGN" ] || [ ! -x "$APKSIGNER" ]; then
+            echo "::error::zipalign or apksigner missing in $BUILD_TOOLS_DIR"
+            exit 1
+          fi
+
+          mkdir -p dist Release
+          ALIGNED_APK="dist/app-release-aligned.apk"
+          SIGNED_APK="Release/nexus-release.apk"
+
+          "$ZIPALIGN" -f -p 4 "$UNSIGNED_APK" "$ALIGNED_APK"
+          "$APKSIGNER" sign \
+            --ks debug.keystore \
+            --ks-pass pass:android \
+            --ks-key-alias androiddebugkey \
+            --key-pass pass:android \
+            --out "$SIGNED_APK" \
+            "$ALIGNED_APK"
+
+          echo "Verifying signed APK signature:"
+          "$APKSIGNER" verify --verbose --print-certs "$SIGNED_APK"
+
+          cp "$SIGNED_APK" "dist/nexus-${RELEASE_TAG}-release.apk"
+          ls -lh Release/ dist/
+
+      - name: Upload Release APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexus-${{ steps.version.outputs.release_tag }}-release-apk
+          path: dist/nexus-${{ steps.version.outputs.release_tag }}-release.apk
+          if-no-files-found: error
+
+      - name: Commit Release APK to Release/ folder
+        if: github.ref_type == 'branch'
+        env:
+          RELEASE_TAG: ${{ steps.version.outputs.release_tag }}
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add Release/nexus-release.apk
+          if git diff --cached --quiet; then
+            echo "Release/nexus-release.apk is unchanged; skipping commit."
+          else
+            git commit -m "chore(release): update Release/nexus-release.apk (${RELEASE_TAG}, v${VERSION_NAME}+${VERSION_CODE}) [skip ci]"
+            git pull --rebase origin "${GITHUB_REF_NAME}"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
+
+      - name: Publish GitHub Release
+        if: steps.version.outputs.should_release == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.release_tag }}
+          name: NEXUS ${{ steps.version.outputs.release_tag }} (Release)
+          files: dist/nexus-${{ steps.version.outputs.release_tag }}-release.apk
+          draft: false
+          prerelease: false
+          make_latest: true
+          generate_release_notes: true
+
+      - name: Clean up temporary files
+        if: always()
+        run: |
+          rm -f debug.keystore .env ci-unsigned-release.init.gradle dist/app-release-aligned.apk app/google-services.json

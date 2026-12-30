@@ -27,6 +27,7 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     val statusMessage: StateFlow<String?> = _statusMessage.asStateFlow()
 
     val hasCustomWeatherKey: Boolean = container.weatherRepository.hasWeatherApiKey()
+    val hasCustomGeminiKey: Boolean = container.geminiApiClient.hasApiKey()
 
     fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch { container.preferences.setThemeMode(mode) }

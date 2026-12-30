@@ -118,13 +118,21 @@ jobs:
       - name: Configure .env for Secrets Gradle Plugin
         env:
           WEATHER_API_KEY: ${{ secrets.WEATHER_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           set -euo pipefail
+          : > .env
           if [ -n "$WEATHER_API_KEY" ]; then
-            printf 'WEATHER_API_KEY=%s\n' "$WEATHER_API_KEY" > .env
+            printf 'WEATHER_API_KEY=%s\n' "$WEATHER_API_KEY" >> .env
             echo "Configured WEATHER_API_KEY in .env for BuildConfig."
           else
             echo "::warning::WEATHER_API_KEY secret is not set; WeatherAPI.com live forecasts will be disabled in this APK."
+          fi
+          if [ -n "$GEMINI_API_KEY" ]; then
+            printf 'GEMINI_API_KEY=%s\n' "$GEMINI_API_KEY" >> .env
+            echo "Configured GEMINI_API_KEY in .env for BuildConfig."
+          else
+            echo "::warning::GEMINI_API_KEY secret is not set; NEXUS AI Studio will be disabled in this APK."
           fi
 
       - name: Configure google-services.json from secret

@@ -9,23 +9,12 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.AppContainer
 import com.example.core.NetworkUtils
-import com.example.core.getLocalAppCheckDebugToken
 import com.example.data.local.ChatMessageEntity
+import com.example.data.remote.GeminiApiException
+import com.example.data.remote.GeminiChatMessage
+import com.example.data.remote.GeminiInlineMedia
 import com.example.data.remote.WeatherFetchResult
 import com.example.data.remote.WeatherSnapshot
-import com.google.firebase.Firebase
-import com.google.firebase.FirebaseApp
-import com.google.firebase.ai.GenerativeModel
-import com.google.firebase.ai.ai
-import com.google.firebase.ai.type.Content
-import com.google.firebase.ai.type.QuotaExceededException
-import com.google.firebase.ai.type.RequestTimeoutException
-import com.google.firebase.ai.type.ServerException
-import com.google.firebase.ai.type.ThinkingLevel
-import com.google.firebase.ai.type.Tool
-import com.google.firebase.ai.type.content
-import com.google.firebase.ai.type.generationConfig
-import com.google.firebase.ai.type.thinkingConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
@@ -42,22 +31,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 
 private const val TAG = "AiAssistantVM"
-private const val PRIMARY_TIMEOUT_MS = 25_000L
-private const val FALLBACK_TIMEOUT_MS = 35_000L
-
-private val TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:429|503|504)\\b")
-private val NON_TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:400|401|403)\\b")
-private val TRANSIENT_SERVER_ERROR_PHRASES = listOf(
-    "unavailable",
-    "overloaded",
-    "high demand",
-    "resource exhausted",
-    "resource_exhausted",
-    "quota",
-    "rate limit",
-    "too many requests",
-    "deadline exceeded"
-)
+private const val PRIMARY_TIMEOUT_MS = 35_000L
+private const val FALLBACK_TIMEOUT_MS = 45_000L
 
 enum class AiStudioMode(
     val label: String,
@@ -88,8 +63,7 @@ sealed interface AiRequestState {
     ) : AiRequestState
     data class Error(
         val message: String,
-        val lastPrompt: String,
-        val appCheckDebugToken: String? = null
+        val lastPrompt: String
     ) : AiRequestState
 }
 
@@ -144,75 +118,41 @@ class AiAssistantViewModel(
 
     private var activeJob: Job? = null
 
-    private val systemPrompt = content {
-        text(
-            "You are NEXUS AI Studio, a fast, versatile assistant inside the NEXUS Android utility app. " +
-                "You can search the live web, read public URLs when provided, analyze attached photos and videos, " +
-                "and incorporate live weather context when supplied. Use clean Markdown formatting with short paragraphs, " +
-                "bullet lists, and clear headings when helpful. Cite factual web findings naturally."
-        )
-    }
+    private val systemPrompt =
+        "You are NEXUS AI Studio, a fast, versatile assistant inside the NEXUS Android utility app. " +
+            "You can search the live web, read public URLs when provided, analyze attached photos and videos, " +
+            "and incorporate live weather context when supplied. Use clean Markdown formatting with short paragraphs, " +
+            "bullet lists, and clear headings when helpful. Cite factual web findings naturally."
 
-    private fun createModel(
-        modelName: String,
-        level: ThinkingLevel,
-        enableWeb: Boolean
-    ): GenerativeModel = Firebase.ai.generativeModel(
-        modelName = modelName,
-        generationConfig = generationConfig {
-            thinkingConfig = thinkingConfig {
-                thinkingLevel = level
-            }
-        },
-        tools = if (enableWeb) listOf(Tool.googleSearch(), Tool.urlContext()) else null,
-        systemInstruction = systemPrompt
-    )
+    private data class ModelConfig(val name: String, val thinkingLevel: String)
 
-    private val flashLiteModel by lazy { createModel("gemini-3.5-flash-lite", ThinkingLevel.MINIMAL, enableWeb = false) }
-    private val hydrogenModel by lazy { createModel("gemini-4-hydrogen", ThinkingLevel.LOW, enableWeb = false) }
-    private val flashLiteWebModel by lazy { createModel("gemini-3.5-flash-lite", ThinkingLevel.MINIMAL, enableWeb = true) }
-    private val hydrogenWebModel by lazy { createModel("gemini-4-hydrogen", ThinkingLevel.LOW, enableWeb = true) }
-
-    private fun isTransientAiFailure(e: Exception): Boolean {
-        if (e is RequestTimeoutException || e is QuotaExceededException) return true
-        if (e is ServerException) {
-            val message = e.message.orEmpty().lowercase()
-            if ("app check" in message || NON_TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(message)) {
-                return false
-            }
-            return TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(message) ||
-                TRANSIENT_SERVER_ERROR_PHRASES.any { it in message }
-        }
-        return false
-    }
+    private fun isTransientAiFailure(e: Exception): Boolean =
+        e is GeminiApiException && e.isTransient
 
     private suspend fun <T> runWithFallback(
-        enableWeb: Boolean,
-        block: suspend (GenerativeModel) -> T
+        block: suspend (ModelConfig) -> T
     ): T {
         val preferHydrogen = defaultModelId.value == "gemini-4-hydrogen"
-        val primary = when {
-            preferHydrogen && enableWeb -> hydrogenWebModel
-            preferHydrogen -> hydrogenModel
-            enableWeb -> flashLiteWebModel
-            else -> flashLiteModel
+        val primary = if (preferHydrogen) {
+            ModelConfig("gemini-4-hydrogen", "low")
+        } else {
+            ModelConfig("gemini-3.5-flash-lite", "minimal")
         }
-        val fallback = when {
-            preferHydrogen && enableWeb -> flashLiteWebModel
-            preferHydrogen -> flashLiteModel
-            enableWeb -> hydrogenWebModel
-            else -> hydrogenModel
+        val fallback = if (preferHydrogen) {
+            ModelConfig("gemini-3.5-flash-lite", "minimal")
+        } else {
+            ModelConfig("gemini-4-hydrogen", "low")
         }
         try {
             return withTimeout(PRIMARY_TIMEOUT_MS) { block(primary) }
         } catch (e: TimeoutCancellationException) {
             currentCoroutineContext().ensureActive()
-            Log.w(TAG, "Primary model timed out after ${PRIMARY_TIMEOUT_MS}ms; falling back", e)
+            Log.w(TAG, "Primary model (${primary.name}) timed out after ${PRIMARY_TIMEOUT_MS}ms; falling back", e)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             if (!isTransientAiFailure(e)) throw e
-            Log.w(TAG, "Primary model hit transient error; falling back", e)
+            Log.w(TAG, "Primary model (${primary.name}) hit transient error; falling back", e)
         }
         return withTimeout(FALLBACK_TIMEOUT_MS) { block(fallback) }
     }
@@ -371,9 +311,9 @@ class AiAssistantViewModel(
             _mediaNotice.value = null
         }
 
-        if (FirebaseApp.getApps(getApplication()).isEmpty()) {
+        if (!container.geminiApiClient.hasApiKey()) {
             _requestState.value = AiRequestState.Error(
-                message = "Firebase is not configured in this build (google-services.json missing). Add GOOGLE_SERVICES_JSON to your build secrets.",
+                message = "GEMINI_API_KEY is not configured in this build. Add GEMINI_API_KEY to GitHub Actions Secrets (or .env for local builds) and rebuild.",
                 lastPrompt = displayText
             )
             return
@@ -393,12 +333,13 @@ class AiAssistantViewModel(
         } else {
             rawHistory
         }
-        val historySnapshot: List<Content> = trimmedHistory
+        val historySnapshot: List<GeminiChatMessage> = trimmedHistory
             .takeLast(8)
             .map { msg ->
-                content(role = if (msg.role == "user") "user" else "model") {
-                    text(msg.content)
-                }
+                GeminiChatMessage(
+                    role = if (msg.role == "user") "user" else "model",
+                    text = msg.content
+                )
             }
 
         activeJob = viewModelScope.launch {
@@ -429,61 +370,42 @@ class AiAssistantViewModel(
                     basePromptForModel
                 }
 
-                val outgoingContent = content("user") {
-                    attachmentsToSend.forEach { att ->
-                        inlineData(att.bytes, att.mimeType)
-                    }
-                    text(fullPromptText)
+                val mediaPayload = attachmentsToSend.map { att ->
+                    GeminiInlineMedia(
+                        kind = att.kind,
+                        mimeType = att.mimeType,
+                        bytes = att.bytes
+                    )
                 }
 
-                var collectedSources = emptyList<AiWebSource>()
-                var collectedQueries = emptyList<String>()
-
-                val reply = runWithFallback(enableWeb = useWeb) { model ->
-                    val chat = model.startChat(history = historySnapshot)
-                    val buffer = StringBuilder()
-                    val sourcesMap = linkedMapOf<String, AiWebSource>()
-                    val queriesSet = linkedSetOf<String>()
-
-                    chat.sendMessageStream(outgoingContent).collect { chunk ->
-                        val meta = chunk.candidates.firstOrNull()?.groundingMetadata
-                        if (meta != null) {
-                            meta.webSearchQueries.forEach { q ->
-                                if (q.isNotBlank()) queriesSet.add(q.trim())
-                            }
-                            meta.groundingChunks.forEach { gc ->
-                                val web = gc.web
-                                val uri = web?.uri?.trim().orEmpty()
-                                if (uri.isNotEmpty()) {
-                                    val title = web?.title?.trim().orEmpty().ifEmpty { uri }
-                                    sourcesMap[uri] = AiWebSource(title = title, uri = uri)
-                                }
+                val result = runWithFallback { model ->
+                    container.geminiApiClient.streamChat(
+                        modelName = model.name,
+                        thinkingLevel = model.thinkingLevel,
+                        systemInstruction = systemPrompt,
+                        history = historySnapshot,
+                        promptText = fullPromptText,
+                        attachments = mediaPayload,
+                        enableWeb = useWeb,
+                        onUpdate = { update ->
+                            if (update.text.isNotEmpty()) {
+                                _requestState.value = AiRequestState.Streaming(
+                                    text = update.text,
+                                    sources = update.sources,
+                                    searchQueries = update.searchQueries,
+                                    weather = weatherCard
+                                )
                             }
                         }
-                        val delta = chunk.text
-                        if (!delta.isNullOrEmpty()) {
-                            buffer.append(delta)
-                            collectedSources = sourcesMap.values.toList()
-                            collectedQueries = queriesSet.toList()
-                            _requestState.value = AiRequestState.Streaming(
-                                text = buffer.toString(),
-                                sources = collectedSources,
-                                searchQueries = collectedQueries,
-                                weather = weatherCard
-                            )
-                        }
-                    }
-                    collectedSources = sourcesMap.values.toList()
-                    collectedQueries = queriesSet.toList()
-                    buffer.toString()
+                    )
                 }
 
-                if (reply.isNotBlank()) {
+                if (result.text.isNotBlank()) {
                     container.chatRepository.addMessage(
                         role = "model",
-                        content = reply,
-                        sourcesJson = AiMetadataCodec.encodeSources(collectedSources),
-                        searchQueriesJson = AiMetadataCodec.encodeQueries(collectedQueries),
+                        content = result.text,
+                        sourcesJson = AiMetadataCodec.encodeSources(result.sources),
+                        searchQueriesJson = AiMetadataCodec.encodeQueries(result.searchQueries),
                         weatherJson = AiMetadataCodec.encodeWeather(weatherCard)
                     )
                     _requestState.value = AiRequestState.Idle
@@ -502,23 +424,12 @@ class AiAssistantViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.e(TAG, "Firebase AI chat failed", e)
-                val rawMessage = e.localizedMessage ?: e.message.orEmpty()
-                val isAppCheckError = rawMessage.contains("app check", ignoreCase = true)
-                val debugToken = if (isAppCheckError) {
-                    getLocalAppCheckDebugToken(getApplication())
-                } else {
-                    null
-                }
-                val friendlyMessage = if (isAppCheckError && debugToken != null) {
-                    "Firebase App Check rejected this debug build's token. Tap \"Copy token\" below and add it under Firebase Console → App Check → Apps → com.nexus.app → Manage debug tokens."
-                } else {
-                    rawMessage.ifBlank { "AI request failed. Please try again." }
-                }
+                Log.e(TAG, "Gemini API chat failed", e)
+                val message = (e.localizedMessage ?: e.message.orEmpty())
+                    .ifBlank { "AI request failed. Please try again." }
                 _requestState.value = AiRequestState.Error(
-                    message = friendlyMessage,
-                    lastPrompt = displayText,
-                    appCheckDebugToken = debugToken
+                    message = message,
+                    lastPrompt = displayText
                 )
             } finally {
                 activeJob = null

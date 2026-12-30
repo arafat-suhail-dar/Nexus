@@ -3,6 +3,7 @@ package com.example
 import android.content.Context
 import com.example.data.local.NexusDatabase
 import com.example.data.local.UserPreferencesRepository
+import com.example.data.remote.GeminiApiClient
 import com.example.data.remote.WeatherApiService
 import com.example.data.remote.WeatherRepository
 import com.example.data.repository.CalculatorRepository
@@ -53,6 +54,18 @@ class AppContainer(context: Context) {
             .addConverterFactory(MoshiConverterFactory.create(moshi))
             .build()
             .create(WeatherApiService::class.java)
+    }
+
+    private val aiOkHttpClient: OkHttpClient by lazy {
+        okHttpClient.newBuilder()
+            .connectTimeout(20, TimeUnit.SECONDS)
+            .readTimeout(90, TimeUnit.SECONDS)
+            .writeTimeout(60, TimeUnit.SECONDS)
+            .build()
+    }
+
+    val geminiApiClient: GeminiApiClient by lazy {
+        GeminiApiClient(okHttpClient = aiOkHttpClient)
     }
 
     val weatherRepository: WeatherRepository by lazy {

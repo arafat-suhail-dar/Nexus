@@ -89,8 +89,8 @@ fun HelpCenterScreen(
             item {
                 HelpTipCard(
                     icon = Icons.Outlined.Info,
-                    title = "AI Studio Without API Keys",
-                    body = "AI Studio uses Firebase AI Logic secured by App Check. You can choose between Gemini 3.5 Flash-Lite (fast) and Gemini 4 Hydrogen (deeper reasoning) in Settings."
+                    title = "AI Studio (Gemini API)",
+                    body = "AI Studio connects directly to the Gemini API using GEMINI_API_KEY configured at build time. Choose between Gemini 3.5 Flash-Lite (fast) and Gemini 4 Hydrogen (deeper reasoning) in Settings."
                 )
             }
 

@@ -1,251 +1,623 @@
-# ⚡ Nexus
+<div align="center">
 
-<h3 align="center">Your Everyday Essentials, Together.</h3>
+# NEXUS
 
-<p align="center">
-  A minimalist, offline-first, all-in-one Android utility application.
-</p>
+### All Your Tools. One Place.
 
-<p align="center">
-  <img src="https://img.shields.io/badge/Platform-Android-green?style=for-the-badge&logo=android" />
-  <img src="https://img.shields.io/badge/Language-Kotlin-purple?style=for-the-badge&logo=kotlin" />
-  <img src="https://img.shields.io/badge/UI-Jetpack%20Compose-blue?style=for-the-badge&logo=jetpackcompose" />
-  <img src="https://img.shields.io/badge/Design-Material%203-blueviolet?style=for-the-badge&logo=materialdesign" />
-</p>
-
-<p align="center">
-  <img src="https://img.shields.io/badge/Architecture-MVVM-orange?style=flat-square" />
-  <img src="https://img.shields.io/badge/Mode-Offline--First-success?style=flat-square" />
-  <img src="https://img.shields.io/badge/AI-Firebase%20AI%20Logic-yellow?style=flat-square&logo=firebase" />
-</p>
-
----
-
-## ⚡ About
-
-Nexus is an all-in-one Android utility application designed to simplify everyday digital tasks.
-
-Instead of switching between multiple applications, Nexus brings essential utilities, productivity tools, weather forecasts, and AI assistance together in one minimalist interface.
-
-Built with an offline-first approach, Nexus keeps essential tools accessible even without an internet connection.
-
----
-
-## ✨ Features
-
-<table>
-  <tr>
-    <td width="50%">
-      <h3>🧮 Calculator</h3>
-      <p>Perform everyday mathematical calculations.</p>
-    </td>
-    <td width="50%">
-      <h3>📝 Notes</h3>
-      <p>Create and manage notes locally.</p>
-    </td>
-  </tr>
-  <tr>
-    <td>
-      <h3>🔄 Unit Converter</h3>
-      <p>Convert between different measurement units.</p>
-    </td>
-    <td>
-      <h3>✅ Tasks</h3>
-      <p>Organize daily activities and manage tasks.</p>
-    </td>
-  </tr>
-  <tr>
-    <td>
-      <h3>🕒 Clock</h3>
-      <p>Access essential time-related utilities.</p>
-    </td>
-    <td>
-      <h3>🌦️ Weather</h3>
-      <p>Get current weather conditions and forecasts using WeatherAPI.com.</p>
-    </td>
-  </tr>
-  <tr>
-    <td>
-      <h3>🤖 AI Assistant</h3>
-      <p>AI-powered assistance using Firebase AI Logic.</p>
-    </td>
-    <td>
-      <h3>🔐 Authentication</h3>
-      <p>Google Sign-In and Guest Mode.</p>
-    </td>
-  </tr>
-</table>
-
----
-
-## 🌦️ Weather Integration
-
-Nexus uses <b>WeatherAPI.com</b> to retrieve weather information and forecasts.
-
-- Current temperature
-- Weather conditions
-- Humidity
-- Wind speed and direction
-- Precipitation
-- Hourly forecasts
-- Daily forecasts
+<img src="https://img.shields.io/badge/Platform-Android-3DDC84?style=for-the-badge&logo=android&logoColor=white">
+<img src="https://img.shields.io/badge/Language-Kotlin-7F52FF?style=for-the-badge&logo=kotlin">
+<img src="https://img.shields.io/badge/UI-Jetpack_Compose-4285F4?style=for-the-badge">
+<img src="https://img.shields.io/badge/Mode-Offline_%2B_Online-orange?style=for-the-badge">
+<img src="https://img.shields.io/badge/Project-NEXUS-black?style=for-the-badge">
 
 <p>
-  <a href="https://www.weatherapi.com/">
-    <img src="https://img.shields.io/badge/Powered%20By-WeatherAPI-blue?style=for-the-badge" />
-  </a>
+<b>A complete all-in-one Android utility ecosystem.</b>
+</p>
+
+<p>
+Productivity, intelligence, device diagnostics, file management,
+education, security, creativity and everyday utilities —
+everything in one application.
+</p>
+
+</div>
+
+---
+
+<h2>About NEXUS</h2>
+
+<p>
+NEXUS is a powerful, modern Android utility platform designed
+to simplify everyday digital activities. It brings dozens of
+essential tools and services into one unified application.
+</p>
+
+<p>
+Built around an offline-first architecture, NEXUS provides
+essential functionality without requiring an internet connection,
+while optional online services unlock additional capabilities.
 </p>
 
 ---
 
-## 🤖 AI Assistant
+<h2>01. Productivity Suite</h2>
 
-Nexus integrates Firebase AI Logic to provide AI-powered assistance directly within the application.
+<ul>
+<li>Advanced task manager</li>
+<li>Daily planner</li>
+<li>Weekly planner</li>
+<li>Monthly planner</li>
+<li>Calendar integration</li>
+<li>Habit tracker</li>
+<li>Pomodoro focus timer</li>
+<li>Custom focus sessions</li>
+<li>Goal management</li>
+<li>Daily journal</li>
+<li>Quick notes</li>
+<li>Rich-text notes</li>
+<li>Task categories</li>
+<li>Task priorities</li>
+<li>Task deadlines</li>
+<li>Recurring tasks</li>
+<li>Subtasks</li>
+<li>Task reminders</li>
+<li>Task completion tracking</li>
+<li>Productivity statistics</li>
+<li>Focus-time statistics</li>
+<li>Daily progress reports</li>
+<li>Weekly progress reports</li>
+<li>Monthly productivity reports</li>
+<li>Favourite tasks</li>
+<li>Recently accessed items</li>
+<li>Custom task labels</li>
+<li>Note pinning</li>
+<li>Note searching</li>
+<li>Note categorization</li>
+</ul>
 
-- AI-powered responses
-- Integrated assistant experience
-- Firebase-backed AI functionality
+<h2>02. Advanced Calculator Suite</h2>
+
+<ul>
+<li>Standard calculator</li>
+<li>Scientific calculator</li>
+<li>Programmer calculator</li>
+<li>Percentage calculator</li>
+<li>Age calculator</li>
+<li>Date difference calculator</li>
+<li>Date addition and subtraction</li>
+<li>GST calculator</li>
+<li>Discount calculator</li>
+<li>Loan EMI calculator</li>
+<li>Simple interest calculator</li>
+<li>Compound interest calculator</li>
+<li>Fuel cost calculator</li>
+<li>Travel cost calculator</li>
+<li>Electricity bill estimator</li>
+<li>Unit price calculator</li>
+<li>Salary calculator</li>
+<li>Time duration calculator</li>
+<li>Fractions calculator</li>
+<li>Ratio and proportion calculator</li>
+<li>Square root calculator</li>
+<li>Percentage increase and decrease</li>
+<li>Binary converter</li>
+<li>Decimal converter</li>
+<li>Hexadecimal converter</li>
+<li>Octal converter</li>
+<li>Calculation history</li>
+<li>Favourite calculations</li>
+</ul>
+
+<h2>03. Unit Conversion Centre</h2>
+
+<ul>
+<li>Length conversion</li>
+<li>Distance conversion</li>
+<li>Weight conversion</li>
+<li>Mass conversion</li>
+<li>Temperature conversion</li>
+<li>Speed conversion</li>
+<li>Area conversion</li>
+<li>Volume conversion</li>
+<li>Pressure conversion</li>
+<li>Energy conversion</li>
+<li>Power conversion</li>
+<li>Time conversion</li>
+<li>Data storage conversion</li>
+<li>Frequency conversion</li>
+<li>Angle conversion</li>
+<li>Fuel economy conversion</li>
+<li>Cooking measurement conversion</li>
+<li>Digital storage conversion</li>
+<li>Custom conversion favourites</li>
+</ul>
+
+<h2>04. File Management Centre</h2>
+
+<ul>
+<li>Local file browser</li>
+<li>Folder browser</li>
+<li>File search</li>
+<li>File sorting</li>
+<li>File filtering</li>
+<li>Recent files</li>
+<li>File renaming</li>
+<li>File sharing</li>
+<li>File details</li>
+<li>File type categorization</li>
+<li>Storage usage analyser</li>
+<li>Duplicate file detection</li>
+<li>PDF viewer</li>
+<li>Text file viewer</li>
+<li>ZIP archive viewer</li>
+<li>Archive extraction</li>
+<li>File compression</li>
+<li>File metadata viewer</li>
+<li>Image file browser</li>
+<li>Document browser</li>
+<li>Download manager</li>
+<li>File favourites</li>
+<li>File sorting by size</li>
+<li>File sorting by date</li>
+<li>Storage category breakdown</li>
+</ul>
+
+<h2>05. Internet and Network Tools</h2>
+
+<ul>
+<li>Internet speed test</li>
+<li>Download speed measurement</li>
+<li>Upload speed measurement</li>
+<li>Latency measurement</li>
+<li>Ping checker</li>
+<li>IP address information</li>
+<li>Public IP lookup</li>
+<li>DNS lookup</li>
+<li>Domain information</li>
+<li>Network connection status</li>
+<li>Wi-Fi connection information</li>
+<li>QR code generator</li>
+<li>QR code scanner</li>
+<li>Barcode scanner</li>
+<li>URL encoder</li>
+<li>URL decoder</li>
+<li>Base64 encoder</li>
+<li>Base64 decoder</li>
+<li>JSON formatter</li>
+<li>JSON validator</li>
+<li>JSON minifier</li>
+<li>UUID generator</li>
+<li>Random number generator</li>
+<li>Text encoder and decoder</li>
+<li>HTTP response information</li>
+</ul>
+
+<h2>06. Device Diagnostics and Information</h2>
+
+<ul>
+<li>Device model information</li>
+<li>Device manufacturer information</li>
+<li>Android version</li>
+<li>SDK version</li>
+<li>Build information</li>
+<li>Processor information where available</li>
+<li>RAM information</li>
+<li>Storage information</li>
+<li>Battery percentage</li>
+<li>Battery temperature where available</li>
+<li>Charging status</li>
+<li>Battery health where exposed by Android</li>
+<li>Screen resolution</li>
+<li>Screen density</li>
+<li>Display refresh rate</li>
+<li>Available sensor list</li>
+<li>Accelerometer testing</li>
+<li>Gyroscope testing</li>
+<li>Proximity sensor testing</li>
+<li>Light sensor testing</li>
+<li>Magnetic sensor testing</li>
+<li>Network information</li>
+<li>Installed application information</li>
+<li>Application permission overview</li>
+<li>Device capability overview</li>
+<li>System information dashboard</li>
+</ul>
+
+<h2>07. Weather and Environment Centre</h2>
+
+<ul>
+<li>Live weather information</li>
+<li>Current temperature</li>
+<li>Feels-like temperature</li>
+<li>Hourly forecast</li>
+<li>Seven-day forecast</li>
+<li>Rain probability</li>
+<li>Precipitation information</li>
+<li>Humidity</li>
+<li>Wind speed</li>
+<li>Wind direction</li>
+<li>UV index</li>
+<li>Air quality index</li>
+<li>Sunrise information</li>
+<li>Sunset information</li>
+<li>Cloud coverage</li>
+<li>Visibility information</li>
+<li>Weather alerts</li>
+<li>Multiple saved locations</li>
+<li>Automatic location selection</li>
+<li>Manual location search</li>
+<li>Temperature unit selection</li>
+<li>Weather maps where supported</li>
+<li>Weather history where available</li>
+<li>Rain and snow information</li>
+<li>Offline cached weather information</li>
+</ul>
+
+<h2>08. Education and Learning Centre</h2>
+
+<ul>
+<li>Scientific formula library</li>
+<li>Interactive periodic table</li>
+<li>Flashcard creator</li>
+<li>Flashcard revision mode</li>
+<li>Quiz generator</li>
+<li>Multiple-choice quizzes</li>
+<li>Vocabulary notebook</li>
+<li>Study planner</li>
+<li>Revision reminders</li>
+<li>Mathematics tools</li>
+<li>Mathematical reference sheets</li>
+<li>Physics reference sheets</li>
+<li>Chemistry reference sheets</li>
+<li>Unit reference guide</li>
+<li>Dictionary integration</li>
+<li>Word of the day</li>
+<li>Learning progress tracker</li>
+<li>Study session tracker</li>
+<li>Custom study goals</li>
+<li>Subject organization</li>
+<li>Saved learning materials</li>
+</ul>
+
+<h2>09. Security and Privacy Centre</h2>
+
+<ul>
+<li>Biometric app lock</li>
+<li>Secure private notes</li>
+<li>Encrypted local storage</li>
+<li>Password strength checker</li>
+<li>Secure password generator</li>
+<li>Privacy dashboard</li>
+<li>Permission information</li>
+<li>Data export</li>
+<li>Data backup</li>
+<li>Data restoration</li>
+<li>Clear local data</li>
+<li>Clipboard privacy tools</li>
+<li>Secure preferences</li>
+<li>Privacy information page</li>
+<li>Local data management</li>
+<li>Optional automatic backup</li>
+</ul>
+
+<h2>10. Creative Studio</h2>
+
+<ul>
+<li>Colour picker</li>
+<li>HEX colour converter</li>
+<li>RGB colour converter</li>
+<li>HSL colour converter</li>
+<li>Colour palette generator</li>
+<li>Gradient generator</li>
+<li>Colour history</li>
+<li>Custom colour collections</li>
+<li>Text editor</li>
+<li>Markdown editor</li>
+<li>Markdown previewer</li>
+<li>ASCII text generator</li>
+<li>Image metadata viewer</li>
+<li>Image compression</li>
+<li>Image resizing</li>
+<li>Image format conversion</li>
+<li>Drawing canvas</li>
+<li>Screenshot organizer</li>
+<li>Text case converter</li>
+<li>Word counter</li>
+<li>Character counter</li>
+<li>Text formatting tools</li>
+</ul>
+
+<h2>11. Everyday Utility Centre</h2>
+
+<ul>
+<li>World clock</li>
+<li>Multiple clocks</li>
+<li>Stopwatch</li>
+<li>Lap recording</li>
+<li>Multiple countdown timers</li>
+<li>Alarm manager</li>
+<li>Custom alarm labels</li>
+<li>Countdown events</li>
+<li>Shopping lists</li>
+<li>Grocery checklists</li>
+<li>Cooking measurement converter</li>
+<li>Travel checklist</li>
+<li>Emergency contact shortcuts</li>
+<li>Calendar converter</li>
+<li>Custom event reminders</li>
+<li>Birthday reminders</li>
+<li>Important date tracker</li>
+<li>Time zone converter</li>
+<li>Measurement reference tools</li>
+</ul>
+
+<h2>12. AI Assistant and Intelligence</h2>
+
+<ul>
+<li>AI conversational assistant</li>
+<li>Text summarization</li>
+<li>Writing assistance</li>
+<li>Grammar correction</li>
+<li>Code explanation</li>
+<li>Code formatting assistance</li>
+<li>Translation integration</li>
+<li>Study assistance</li>
+<li>Smart note summarization</li>
+<li>Task suggestions</li>
+<li>Question answering</li>
+<li>Text rewriting</li>
+<li>Idea generation</li>
+<li>Document summarization</li>
+<li>Configurable AI providers</li>
+<li>Conversation history</li>
+<li>Chat management</li>
+<li>AI response streaming where supported</li>
+</ul>
+
+<h2>13. Personalization and Customization</h2>
+
+<ul>
+<li>Customizable dashboard</li>
+<li>Dashboard card rearrangement</li>
+<li>Favourite tools</li>
+<li>Recently used tools</li>
+<li>Global tool search</li>
+<li>Light theme</li>
+<li>Dark theme</li>
+<li>System theme</li>
+<li>Custom accent colours</li>
+<li>Adjustable font sizes</li>
+<li>Haptic feedback preferences</li>
+<li>Notification preferences</li>
+<li>Home screen widgets</li>
+<li>Application shortcuts</li>
+<li>Custom tool ordering</li>
+<li>Personalized settings</li>
+<li>Dashboard layout preferences</li>
+</ul>
+
+<h2>14. Statistics and Analytics</h2>
+
+<ul>
+<li>Daily productivity overview</li>
+<li>Weekly productivity overview</li>
+<li>Monthly productivity overview</li>
+<li>Completed task statistics</li>
+<li>Focus time statistics</li>
+<li>Habit completion statistics</li>
+<li>Study time statistics</li>
+<li>Tool usage statistics</li>
+<li>Activity history</li>
+<li>Progress charts</li>
+<li>Productivity trends</li>
+<li>Goal completion reports</li>
+<li>Exportable reports</li>
+</ul>
+
+<h2>15. Advanced Application Features</h2>
+
+<ul>
+<li>Universal command centre</li>
+<li>Global search</li>
+<li>Quick action menu</li>
+<li>Recently opened modules</li>
+<li>Offline mode indicator</li>
+<li>Background synchronization</li>
+<li>Local database backup</li>
+<li>Import and export</li>
+<li>Data recovery</li>
+<li>Accessibility support</li>
+<li>Responsive screen layouts</li>
+<li>Crash-safe data handling</li>
+<li>Update notification system</li>
+<li>In-app help centre</li>
+<li>Feature discovery page</li>
+<li>App information dashboard</li>
+<li>Custom notification channels</li>
+<li>Deep links where supported</li>
+<li>Android home screen shortcuts</li>
+<li>Share integration</li>
+</ul>
 
 ---
 
-## 🔐 Authentication
+<h2>NEXUS Command Centre</h2>
 
-### Google Sign-In
-Authenticate using an existing Google account.
-
-### Guest Mode
-Use supported application features without signing in.
-
----
-
-## 📡 Offline-First Architecture
+<p>
+The universal command interface provides a faster way to access
+different modules through natural-language-style commands.
+</p>
 
 <table>
-  <tr>
-    <th>Feature</th>
-    <th>Availability</th>
-  </tr>
-  <tr><td>Calculator</td><td>Offline</td></tr>
-  <tr><td>Notes</td><td>Offline</td></tr>
-  <tr><td>Unit Converter</td><td>Offline</td></tr>
-  <tr><td>Tasks</td><td>Offline</td></tr>
-  <tr><td>Clock</td><td>Offline</td></tr>
-  <tr><td>Weather</td><td>Online</td></tr>
-  <tr><td>AI Assistant</td><td>Online</td></tr>
-  <tr><td>Google Sign-In</td><td>Online</td></tr>
+<tr><th>Example Command</th><th>Function</th></tr>
+<tr><td><code>calc 250 * 4</code></td><td>Calculate a result</td></tr>
+<tr><td><code>timer 10 minutes</code></td><td>Set a timer</td></tr>
+<tr><td><code>weather Sopore</code></td><td>Check weather</td></tr>
+<tr><td><code>note Buy a notebook</code></td><td>Create a note</td></tr>
+<tr><td><code>convert 5 km to miles</code></td><td>Convert units</td></tr>
+<tr><td><code>open battery info</code></td><td>Open diagnostics</td></tr>
+<tr><td><code>task Complete homework</code></td><td>Create a task</td></tr>
+<tr><td><code>qr https://example.com</code></td><td>Generate a QR code</td></tr>
 </table>
 
 ---
 
-## 🛠️ Technology Stack
+<h2>Technology Stack</h2>
 
-<p align="center">
-  <img src="https://skillicons.dev/icons?i=kotlin,androidstudio,firebase,gradle,github" />
-</p>
-
-| Technology | Purpose |
-|:---|:---|
-| Kotlin | Programming language |
-| Jetpack Compose | UI development |
-| Material 3 | Design system |
-| Room | Local database |
-| DataStore | Local preferences |
-| Retrofit | API communication |
-| WorkManager | Background operations |
-| Firebase AI Logic | AI assistant |
-| Firebase Authentication | Authentication |
-| WeatherAPI.com | Weather data |
-| MVVM | Architecture |
+<table>
+<tr><th>Technology</th><th>Purpose</th></tr>
+<tr><td>Kotlin</td><td>Primary development language</td></tr>
+<tr><td>Jetpack Compose</td><td>Application interface</td></tr>
+<tr><td>Material 3</td><td>Design system</td></tr>
+<tr><td>Room</td><td>Local database</td></tr>
+<tr><td>DataStore</td><td>Preferences and settings</td></tr>
+<tr><td>Retrofit</td><td>Network communication</td></tr>
+<tr><td>WorkManager</td><td>Background operations</td></tr>
+<tr><td>Gradle</td><td>Build system</td></tr>
+<tr><td>GitHub Actions</td><td>Automated builds</td></tr>
+</table>
 
 ---
 
-## 🎨 Design Philosophy
+<h2>Offline and Online Architecture</h2>
 
-- Minimalist interface
-- Clean navigation
-- Modern Material 3 components
-- Light-themed design
-- Responsive layouts
-- Reduced visual clutter
-- Offline accessibility
+<h3>Offline Capabilities</h3>
+<ul>
+<li>Calculators</li>
+<li>Converters</li>
+<li>Notes</li>
+<li>Tasks</li>
+<li>Timers</li>
+<li>Stopwatch</li>
+<li>Local file management</li>
+<li>Device information</li>
+<li>Locally stored statistics</li>
+<li>Saved preferences</li>
+</ul>
+
+<h3>Online Capabilities</h3>
+<ul>
+<li>Weather services</li>
+<li>AI services</li>
+<li>Internet diagnostics</li>
+<li>Optional cloud synchronization</li>
+<li>Online dictionary services</li>
+<li>External information services</li>
+</ul>
 
 ---
 
-## 🏗️ Architecture
+<h2>Project Structure</h2>
 
-Nexus follows the **Model-View-ViewModel (MVVM)** architecture.
-
-Designed for:
-- Separation of concerns
-- Maintainable code
-- Organized project structure
-- Scalable development
+<pre>
+NEXUS/
+├── app/
+│   └── src/main/
+│       ├── java/com/nexus/app/
+│       │   ├── navigation/
+│       │   ├── ui/
+│       │   ├── features/
+│       │   │   ├── productivity/
+│       │   │   ├── calculator/
+│       │   │   ├── converter/
+│       │   │   ├── files/
+│       │   │   ├── network/
+│       │   │   ├── diagnostics/
+│       │   │   ├── weather/
+│       │   │   ├── education/
+│       │   │   ├── security/
+│       │   │   ├── creative/
+│       │   │   ├── utilities/
+│       │   │   ├── assistant/
+│       │   │   └── analytics/
+│       │   ├── data/
+│       │   └── settings/
+│       └── AndroidManifest.xml
+├── .github/
+│   └── workflows/
+├── build.gradle.kts
+├── settings.gradle.kts
+└── README.md
+</pre>
 
 ---
 
-## ⚙️ Getting Started
+<h2>Build Instructions</h2>
 
-### Prerequisites
-
-- Android Studio
-- Android SDK
-- Compatible JDK
-- Firebase project
-- WeatherAPI.com API key
-
-### Installation
-
-```bash
+<pre>
 git clone YOUR_REPOSITORY_URL
-```
+cd NEXUS
+./gradlew assembleDebug
+</pre>
 
-1. Open the project in Android Studio.
-2. Configure Firebase services.
-3. Configure WeatherAPI.com.
-4. Sync the Gradle project.
-5. Build and run the application.
+<p>Generated APK location:</p>
 
-### Configuration
-
-Required services:
-
-- Firebase Authentication
-- Firebase AI Logic
-- Google Sign-In
-- WeatherAPI.com
-
-**Security:** Never commit private API keys or sensitive credentials to a public repository.
+<pre>
+app/build/outputs/apk/debug/app-debug.apk
+</pre>
 
 ---
 
-## 🔮 Future Possibilities
+<h2>Development Roadmap</h2>
 
-- Additional productivity utilities
-- Advanced AI capabilities
-- Cloud synchronization
-- Customizable themes
-- More personalization options
-- Additional integrations
+<ul>
+<li>☑ Project concept and feature planning</li>
+<li>☐ Android project foundation</li>
+<li>☐ Dashboard and navigation</li>
+<li>☐ Productivity suite</li>
+<li>☐ Calculator and conversion suite</li>
+<li>☐ File management centre</li>
+<li>☐ Internet and network tools</li>
+<li>☐ Device diagnostics</li>
+<li>☐ Weather integration</li>
+<li>☐ Education centre</li>
+<li>☐ Security and privacy</li>
+<li>☐ Creative studio</li>
+<li>☐ Everyday utilities</li>
+<li>☐ AI assistant</li>
+<li>☐ Command centre</li>
+<li>☐ Statistics and analytics</li>
+<li>☐ Testing and optimization</li>
+<li>☐ Release APK</li>
+</ul>
 
 ---
 
-## 📱 Platform
+<h2>Privacy and Security</h2>
 
-<p align="center">
-  <img src="https://img.shields.io/badge/Platform-Android-3DDC84?style=for-the-badge&logo=android&logoColor=white" />
+<p>
+NEXUS follows a privacy-conscious approach with local-first
+storage, secure handling of sensitive information, user-controlled
+permissions and transparent data management.
+</p>
+
+<p>
+Features requiring online services may transmit relevant data
+to their configured providers. API credentials must never be
+embedded directly in publicly distributed application code.
 </p>
 
 ---
 
-## 📄 License
+<h2>Important Notice</h2>
 
-License to be decided.
+<p>
+This README describes the planned feature catalogue of NEXUS.
+Features are not necessarily implemented or available yet.
+Development status should be updated as individual modules
+are completed and tested.
+</p>
 
 ---
 
-<p align="center">
-  <b>Built with Kotlin. Powered by simplicity.</b>
+<div align="center">
+
+<h2>NEXUS</h2>
+
+<h3>All Your Tools. One Place.</h3>
+
+<p>
+One application. Countless possibilities.
 </p>
 
-<h3 align="center">⚡ Nexus</h3>
-<p align="center"><i>Your Everyday Essentials, Together.</i></p>
+</div>

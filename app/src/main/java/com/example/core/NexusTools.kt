@@ -245,7 +245,7 @@ enum class NexusTool(
     ),
     AI_ASSISTANT(
         id = "ai",
-        title = "AI Studio",
+        title = "NEXUS AI",
         subtitle = "Chat, summarize, code, translate",
         route = NexusRoutes.AI_ASSISTANT,
         category = "Intelligence",

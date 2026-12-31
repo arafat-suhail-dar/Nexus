@@ -17,13 +17,13 @@
     <string name="tool_tasks_desc">Deadlines and reminders</string>
     <string name="tool_clock">Clock</string>
     <string name="tool_clock_desc">Stopwatch, timer, alarms</string>
-    <string name="tool_ai">AI Assistant</string>
-    <string name="tool_ai_desc">Smart Gemini companion</string>
+    <string name="tool_ai">NEXUS AI</string>
+    <string name="tool_ai_desc">Smart AI companion</string>
     <string name="notif_channel_tasks_name">Task Reminders</string>
     <string name="notif_channel_tasks_desc">Alerts for scheduled task deadlines</string>
     <string name="notif_channel_alarms_name">Alarms and Timers</string>
     <string name="notif_channel_alarms_desc">Alerts when alarms or countdown timers finish</string>
-    <string name="shortcut_ai_short">AI Assistant</string>
+    <string name="shortcut_ai_short">NEXUS AI</string>
     <string name="shortcut_tasks_short">Tasks</string>
     <string name="shortcut_notes_short">Notes</string>
     <string name="shortcut_calc_short">Calculator</string>

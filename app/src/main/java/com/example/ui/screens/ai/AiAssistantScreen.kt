@@ -137,8 +137,8 @@ fun AiAssistantScreen(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         NexusSubTopBar(
-            title = "AI Studio",
-            subtitle = "Web search · Photos & video · Weather · ${viewModel.displayModelLabel(defaultModel)}",
+            title = "NEXUS AI",
+            subtitle = "Web · Media · Weather · ${viewModel.displayModelLabel(defaultModel)}",
             onBack = onBack,
             actions = {
                 if (messages.isNotEmpty()) {
@@ -250,7 +250,7 @@ fun AiAssistantScreen(
                 item {
                     NexusEmptyState(
                         icon = Icons.Outlined.AutoAwesome,
-                        title = "AI Studio · ${selectedMode.label}",
+                        title = "NEXUS AI · ${selectedMode.label}",
                         message = "Search the live web, analyze public URLs, attach photos or short videos (<18 MB), and pull live weather right inside chat."
                     )
                 }

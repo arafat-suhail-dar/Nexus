@@ -124,7 +124,7 @@ class AiAssistantViewModel(
     private var activeJob: Job? = null
 
     private val systemPrompt =
-        "You are NEXUS AI Studio, a fast, versatile assistant inside the NEXUS Android utility app. " +
+        "You are NEXUS AI, a fast, versatile assistant inside the NEXUS Android utility app. " +
             "You can search the live web, read public URLs when provided, analyze attached photos and videos, " +
             "and incorporate live weather context when supplied. Use clean Markdown formatting with short paragraphs, " +
             "bullet lists, and clear headings when helpful. Cite factual web findings naturally."
@@ -326,7 +326,7 @@ class AiAssistantViewModel(
 
         if (!NetworkUtils.isNetworkAvailable(getApplication())) {
             _requestState.value = AiRequestState.Error(
-                message = "You appear to be offline. Connect to the internet to use NEXUS AI Studio.",
+                message = "You appear to be offline. Connect to the internet to use NEXUS AI.",
                 lastPrompt = displayText
             )
             return

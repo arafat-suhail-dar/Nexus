@@ -550,7 +550,7 @@ fun HomeScreen(
                                     Spacer(Modifier.width(14.dp))
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = "NEXUS AI Studio",
+                                            text = "NEXUS AI",
                                             style = MaterialTheme.typography.titleMedium,
                                             color = MaterialTheme.colorScheme.onSurface
                                         )
@@ -562,7 +562,7 @@ fun HomeScreen(
                                     }
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                                        contentDescription = "Open AI Studio",
+                                        contentDescription = "Open NEXUS AI",
                                         tint = MaterialTheme.colorScheme.primary
                                     )
                                 }

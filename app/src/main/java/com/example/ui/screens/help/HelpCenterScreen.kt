@@ -89,8 +89,8 @@ fun HelpCenterScreen(
             item {
                 HelpTipCard(
                     icon = Icons.Outlined.Info,
-                    title = "AI Studio (OpenRouter / Gemini API)",
-                    body = "AI Studio connects directly to OpenRouter (via OPENROUTER_API_KEY or an sk-or- key in GEMINI_API_KEY) or the Gemini API, configured automatically at build time via GitHub Actions Secrets."
+                    title = "NEXUS AI (OpenRouter / Gemini API)",
+                    body = "NEXUS AI connects directly to OpenRouter (via OPENROUTER_API_KEY or an sk-or- key in GEMINI_API_KEY) or the Gemini API, configured automatically at build time via GitHub Actions Secrets."
                 )
             }
 

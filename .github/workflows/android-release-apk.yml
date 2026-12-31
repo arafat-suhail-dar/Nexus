@@ -142,7 +142,7 @@ jobs:
             fi
           fi
           if [ -z "$OPENROUTER_API_KEY" ] && [ -z "$GEMINI_API_KEY" ]; then
-            echo "::warning::Neither OPENROUTER_API_KEY nor GEMINI_API_KEY is set; NEXUS AI Studio will be disabled in this APK."
+            echo "::warning::Neither OPENROUTER_API_KEY nor GEMINI_API_KEY is set; NEXUS AI will be disabled in this APK."
           fi
 
       - name: Configure google-services.json from secret

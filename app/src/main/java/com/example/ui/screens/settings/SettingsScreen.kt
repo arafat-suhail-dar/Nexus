@@ -500,7 +500,7 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                 NexusCard(elevation = 1.dp) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text(
-                            text = "Default AI Studio Model",
+                            text = "Default NEXUS AI Model",
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -670,7 +670,7 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
             onDismissRequest = { showPrivacyDialog = false },
             title = { Text("Privacy & Offline-First") },
             text = {
-                Text("NEXUS stores your data locally using Room and DataStore. Private Notes are encrypted via Android Keystore AES-256-GCM, and App Lock PINs are stored only as salted SHA-256 hashes. Files use Android's Scoped Storage picker. Only Weather, AI Studio, and optional Internet/Dictionary tools connect online when used.")
+                Text("NEXUS stores your data locally using Room and DataStore. Private Notes are encrypted via Android Keystore AES-256-GCM, and App Lock PINs are stored only as salted SHA-256 hashes. Files use Android's Scoped Storage picker. Only Weather, NEXUS AI, and optional Internet/Dictionary tools connect online when used.")
             },
             confirmButton = {
                 TextButton(onClick = { showPrivacyDialog = false }) { Text("Got it") }
@@ -697,7 +697,7 @@ private fun dashboardSectionLabel(key: String): String = when (key) {
     "weather" -> "Weather Glance"
     "favorites" -> "Favourite Tools Grid"
     "recent" -> "Recently Used Strip"
-    "ai" -> "AI Studio Banner"
+    "ai" -> "NEXUS AI Banner"
     "discover" -> "Feature Discovery & Help"
     else -> key.replaceFirstChar { it.uppercase() }
 }
